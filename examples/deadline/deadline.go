@@ -283,6 +283,12 @@ func run(w io.Writer) error {
 func report(w io.Writer, o *order, runErr error) error {
 	var failed *sagas.RunError
 
+	if runErr == nil {
+		_, err := fmt.Fprintf(w, "%s: completed\n", o.ID)
+
+		return err
+	}
+
 	if !errors.As(runErr, &failed) {
 		return fmt.Errorf("run %s: want a *sagas.RunError: %w", o.ID, runErr)
 	}

@@ -330,10 +330,17 @@ func Test_report(t *testing.T) {
 		grace       time.Duration
 		fault       string
 		nilState    bool
+		completed   bool
 		wantOutput  string
 		wantErrIs   error
-		wantErrText string
+		wantErrPart string
 	}{
+		{
+			name:       "[Success] When: report gets no run error ; Should: print the completed line",
+			grace:      longGrace,
+			completed:  true,
+			wantOutput: "t-2: completed\n",
+		},
 		{
 			name:       "[Success] When: the grace period is long enough ; Should: print the line with no grace note",
 			grace:      longGrace,
@@ -352,7 +359,7 @@ func Test_report(t *testing.T) {
 			grace:       longGrace,
 			nilState:    true,
 			wantErrIs:   sagas.ErrInvalidState,
-			wantErrText: "run t-2: want a *sagas.RunError: sagas: invalid state: state is nil",
+			wantErrPart: "run t-2: want a *sagas.RunError: sagas: invalid state: state is nil",
 		},
 	}
 
@@ -375,12 +382,17 @@ func Test_report(t *testing.T) {
 
 			var out bytes.Buffer
 
-			reportErr := report(&out, &o, saga.Run(ctx, st))
+			var runErr error
+			if !tt.completed {
+				runErr = saga.Run(ctx, st)
+			}
 
-			if tt.wantErrText == "" {
+			reportErr := report(&out, &o, runErr)
+
+			if tt.wantErrPart == "" {
 				require.NoError(t, reportErr)
 			} else {
-				require.EqualError(t, reportErr, tt.wantErrText)
+				require.ErrorContains(t, reportErr, tt.wantErrPart)
 			}
 
 			require.ErrorIs(t, reportErr, tt.wantErrIs)

@@ -211,38 +211,50 @@ func Test_report(t *testing.T) {
 
 	tests := []struct {
 		name        string
+		newWriter   writerFactory
 		amount      int
 		canceled    bool
 		nilState    bool
 		wantOutput  string
 		wantErrIs   error
-		wantErrText string
+		wantErrPart string
 	}{
 		{
 			name:       "[Success] When: the run completes ; Should: print the completed line",
+			newWriter:  bufferWriter,
 			amount:     smallAmount,
 			wantOutput: "ord-7: completed\n",
 		},
 		{
 			name: "[Success] When: the fraud check fails the run ; " +
 				"Should: print the compensated steps and the failed step",
+			newWriter:  bufferWriter,
 			amount:     hugeAmount,
 			wantOutput: "ord-7: compensated, pending: [], compensated: [reserve], failed: fraud-check\n",
 		},
 		{
 			name: "[Fail] When: the run stops with no failed step ; " +
 				"Should: return the run error and print nothing",
+			newWriter:   bufferWriter,
 			amount:      smallAmount,
 			canceled:    true,
 			wantErrIs:   sagas.ErrCompensated,
-			wantErrText: "sagas: compensated: context canceled",
+			wantErrPart: "sagas: compensated: context canceled",
 		},
 		{
 			name:        "[Fail] When: Run refuses a nil state ; Should: return the error as is and print nothing",
+			newWriter:   bufferWriter,
 			amount:      smallAmount,
 			nilState:    true,
 			wantErrIs:   sagas.ErrInvalidState,
-			wantErrText: "sagas: invalid state: state is nil",
+			wantErrPart: "sagas: invalid state: state is nil",
+		},
+		{
+			name:        "[Fail] When: the writer fails on the failure line ; Should: return the write error",
+			newWriter:   failingWriter,
+			amount:      hugeAmount,
+			wantErrIs:   syscall.EBADF,
+			wantErrPart: "bad file descriptor",
 		},
 	}
 
@@ -267,18 +279,18 @@ func Test_report(t *testing.T) {
 				st = nil
 			}
 
-			var out bytes.Buffer
+			out := tt.newWriter(t)
 
-			reportErr := report(&out, &o, saga.Run(ctx, st))
+			reportErr := report(out.writer, &o, saga.Run(ctx, st))
 
-			if tt.wantErrText == "" {
+			if tt.wantErrPart == "" {
 				require.NoError(t, reportErr)
 			} else {
-				require.EqualError(t, reportErr, tt.wantErrText)
+				require.ErrorContains(t, reportErr, tt.wantErrPart)
 			}
 
 			require.ErrorIs(t, reportErr, tt.wantErrIs)
-			assert.Equal(t, tt.wantOutput, out.String())
+			assert.Equal(t, tt.wantOutput, out.written())
 		})
 	}
 }
