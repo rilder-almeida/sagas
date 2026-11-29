@@ -8,6 +8,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"regexp"
 	"syscall"
 	"testing"
 
@@ -31,6 +32,8 @@ var (
 	errNoLateAction  = errors.New("no late action for step")
 	errNoEarlyCancel = errors.New("no early cancel for step")
 )
+
+const writeFailure = "^write /.+/out: bad file descriptor$"
 
 type sink struct {
 	writer  io.Writer
@@ -427,4 +430,234 @@ func Example_crash() {
 	// charge pivot 1 <nil>
 	// email execute 1 sagas: panic: sagastest: injected panic in step "email"
 	// flights held: 1
+}
+
+func Test_report(t *testing.T) {
+	t.Parallel()
+
+	saga, err := sagas.New[trip]("trip", newServices().flow)
+	require.NoError(t, err)
+
+	porto := newTrips()[1]
+	noRoomsErr := saga.Run(t.Context(), &porto)
+	nilStateErr := saga.Run(t.Context(), nil)
+
+	var failed *sagas.RunError
+
+	require.ErrorAs(t, noRoomsErr, &failed, "the no-rooms fixture must be a *sagas.RunError")
+	require.NotErrorAs(t, nilStateErr, &failed, "the nil-state fixture must not be a *sagas.RunError")
+
+	tests := []struct {
+		name           string
+		newWriter      writerFactory
+		runErr         error
+		wantOutput     string
+		wantErrIs      error
+		wantErrPattern string
+		wantSame       bool
+	}{
+		{
+			name:       "[Success] When: the run completes ; Should: print the completed line",
+			newWriter:  bufferWriter,
+			wantOutput: "trip-9: completed\n",
+			wantSame:   true,
+		},
+		{
+			name:       "[Success] When: the hotel has no room ; Should: print the kind and the pending steps",
+			newWriter:  bufferWriter,
+			runErr:     noRoomsErr,
+			wantOutput: "trip-9: compensated, pending: []\n",
+		},
+		{
+			name:           "[Fail] When: Run refuses a nil state ; Should: return the error as is and print nothing",
+			newWriter:      bufferWriter,
+			runErr:         nilStateErr,
+			wantErrIs:      nilStateErr,
+			wantErrPattern: exactly(nilStateErr.Error()),
+			wantSame:       true,
+		},
+		{
+			name:           "[Fail] When: the writer fails on the completed line ; Should: return the write error",
+			newWriter:      failingWriter,
+			wantErrIs:      syscall.EBADF,
+			wantErrPattern: writeFailure,
+		},
+		{
+			name:           "[Fail] When: the writer fails on the failure line ; Should: return the write error",
+			newWriter:      failingWriter,
+			runErr:         noRoomsErr,
+			wantErrIs:      syscall.EBADF,
+			wantErrPattern: writeFailure,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			out := tt.newWriter(t)
+
+			reportErr := report(out.writer, "trip-9", tt.runErr)
+
+			if tt.wantErrPattern == "" {
+				require.NoError(t, reportErr)
+			} else {
+				require.Error(t, reportErr)
+				require.Regexp(t, tt.wantErrPattern, reportErr.Error())
+			}
+
+			require.ErrorIs(t, reportErr, tt.wantErrIs)
+
+			if tt.wantSame {
+				requireSameError(t, tt.runErr, reportErr)
+			} else {
+				requireOtherError(t, tt.runErr, reportErr)
+			}
+
+			assert.Equal(t, tt.wantOutput, out.written())
+		})
+	}
+}
+
+func Test_flight_Compensate(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		newContext func(t *testing.T) context.Context
+		book       bool
+		wantHeld   int
+		wantErr    error
+	}{
+		{
+			name:       "[Success] When: the key is booked ; Should: cancel the booking",
+			newContext: liveContext,
+			book:       true,
+		},
+		{
+			name:       "[Success] When: the key was never booked ; Should: treat the missing booking as undone",
+			newContext: liveContext,
+		},
+		{
+			name:       "[Fail] When: the context is canceled ; Should: hand back its error and keep the booking",
+			newContext: canceledContext,
+			book:       true,
+			wantHeld:   1,
+			wantErr:    context.Canceled,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			ctx := tt.newContext(t)
+			service := newAirline()
+			step := &flight{airline: service}
+
+			if tt.book {
+				_, err := service.Book(t.Context(), sagas.IdempotencyKey(ctx), "GRU-LIS")
+				require.NoError(t, err)
+			}
+
+			err := step.Compensate(ctx, trip{})
+
+			requireExactError(t, tt.wantErr, err)
+			assert.Equal(t, tt.wantHeld, service.Held())
+		})
+	}
+}
+
+func Test_hotel_Compensate(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		newContext func(t *testing.T) context.Context
+		book       bool
+		wantHeld   int
+		wantErr    error
+	}{
+		{
+			name:       "[Success] When: the key is booked ; Should: cancel the booking",
+			newContext: liveContext,
+			book:       true,
+		},
+		{
+			name:       "[Success] When: the key was never booked ; Should: treat the missing booking as undone",
+			newContext: liveContext,
+		},
+		{
+			name:       "[Fail] When: the context is canceled ; Should: hand back its error and keep the booking",
+			newContext: canceledContext,
+			book:       true,
+			wantHeld:   1,
+			wantErr:    context.Canceled,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			ctx := tt.newContext(t)
+			service := newHotels(map[string]int{lisbon: 1})
+			step := &hotel{hotels: service}
+
+			if tt.book {
+				_, err := service.Book(t.Context(), sagas.IdempotencyKey(ctx), lisbon, 1)
+				require.NoError(t, err)
+			}
+
+			err := step.Compensate(ctx, trip{})
+
+			requireExactError(t, tt.wantErr, err)
+			assert.Equal(t, tt.wantHeld, service.Taken())
+		})
+	}
+}
+
+func requireSameError(t *testing.T, runErr, reportErr error) {
+	t.Helper()
+
+	if runErr == nil || reportErr == nil {
+		require.True(t, runErr == nil && reportErr == nil, "want the same error, got %v and %v", runErr, reportErr)
+
+		return
+	}
+
+	require.Same(t, runErr, reportErr)
+}
+
+func requireOtherError(t *testing.T, runErr, reportErr error) {
+	t.Helper()
+
+	if runErr == nil || reportErr == nil {
+		require.False(t, runErr == nil && reportErr == nil, "want another error, got nil twice")
+
+		return
+	}
+
+	require.NotSame(t, runErr, reportErr)
+}
+
+func exactly(text string) string { return "^" + regexp.QuoteMeta(text) + "$" }
+
+func liveContext(t *testing.T) context.Context {
+	t.Helper()
+
+	return t.Context()
+}
+
+func requireExactError(t *testing.T, want, got error) {
+	t.Helper()
+
+	if want == nil {
+		require.NoError(t, got)
+
+		return
+	}
+
+	require.ErrorIs(t, got, want)
+	require.Regexp(t, exactly(want.Error()), got.Error())
 }

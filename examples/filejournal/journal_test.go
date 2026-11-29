@@ -25,6 +25,8 @@ import (
 
 const runID = "run-1"
 
+const writeFailure = "^write /.+/out: bad file descriptor$"
+
 type sink struct {
 	writer  io.Writer
 	written func() string
@@ -98,10 +100,8 @@ func Test_run(t *testing.T) {
 			err := run(out.writer)
 
 			if tt.wantErr != nil {
-				var pathErr *fs.PathError
-
-				require.ErrorAs(t, err, &pathErr)
 				require.ErrorIs(t, err, tt.wantErr)
+				require.Regexp(t, writeFailure, err.Error())
 			} else {
 				require.NoError(t, err)
 			}

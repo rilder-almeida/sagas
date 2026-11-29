@@ -6,8 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
+	"regexp"
 	"slices"
 	"syscall"
 	"testing"
@@ -17,6 +17,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+const writeFailure = "^write /.+/out: bad file descriptor$"
 
 type sink struct {
 	writer  io.Writer
@@ -91,10 +93,8 @@ func Test_run(t *testing.T) {
 			err := run(out.writer)
 
 			if tt.wantErr != nil {
-				var pathErr *fs.PathError
-
-				require.ErrorAs(t, err, &pathErr)
 				require.ErrorIs(t, err, tt.wantErr)
+				require.Regexp(t, writeFailure, err.Error())
 			} else {
 				require.NoError(t, err)
 			}
@@ -433,6 +433,206 @@ func Test_outcomeOf(t *testing.T) {
 
 			require.ErrorAs(t, runErr, &failed)
 			assert.Equal(t, tt.wantOutcome, outcomeOf(failed))
+		})
+	}
+}
+
+func Test_report(t *testing.T) {
+	t.Parallel()
+
+	saga, err := newSaga(newServices())
+	require.NoError(t, err)
+
+	refusedErr := saga.Run(t.Context(), &order{ID: "pay-8", Card: cardRefused})
+	nilStateErr := saga.Run(t.Context(), nil)
+
+	var failed *sagas.RunError
+
+	require.ErrorAs(t, refusedErr, &failed, "the refused fixture must be a *sagas.RunError")
+	require.NotErrorAs(t, nilStateErr, &failed, "the nil-state fixture must not be a *sagas.RunError")
+
+	tests := []struct {
+		name           string
+		newWriter      writerFactory
+		used           usage
+		runErr         error
+		wantOutput     string
+		wantErrIs      error
+		wantErrPattern string
+		wantSame       bool
+	}{
+		{
+			name:       "[Success] When: the run completes ; Should: print the completed line with the usage",
+			newWriter:  bufferWriter,
+			used:       usage{calls: 3},
+			wantOutput: "pay-9: completed, provider calls: 3, refunds: 0\n",
+			wantSame:   true,
+		},
+		{
+			name:       "[Success] When: the card is refused ; Should: print the kind, the outcome and the usage",
+			newWriter:  bufferWriter,
+			used:       usage{calls: 1, refunds: 1},
+			runErr:     refusedErr,
+			wantOutput: "pay-9: compensated, pending: [], outcome: failed, provider calls: 1, refunds: 1\n",
+		},
+		{
+			name:           "[Fail] When: Run refuses a nil state ; Should: return the error as is and print nothing",
+			newWriter:      bufferWriter,
+			runErr:         nilStateErr,
+			wantErrIs:      nilStateErr,
+			wantErrPattern: exactly(nilStateErr.Error()),
+			wantSame:       true,
+		},
+		{
+			name:           "[Fail] When: the writer fails on the completed line ; Should: return the write error",
+			newWriter:      failingWriter,
+			used:           usage{calls: 3},
+			wantErrIs:      syscall.EBADF,
+			wantErrPattern: writeFailure,
+		},
+		{
+			name:           "[Fail] When: the writer fails on the failure line ; Should: return the write error",
+			newWriter:      failingWriter,
+			used:           usage{calls: 1, refunds: 1},
+			runErr:         refusedErr,
+			wantErrIs:      syscall.EBADF,
+			wantErrPattern: writeFailure,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			out := tt.newWriter(t)
+
+			reportErr := report(out.writer, &order{ID: "pay-9"}, tt.used, tt.runErr)
+
+			if tt.wantErrPattern == "" {
+				require.NoError(t, reportErr)
+			} else {
+				require.Error(t, reportErr)
+				require.Regexp(t, tt.wantErrPattern, reportErr.Error())
+			}
+
+			require.ErrorIs(t, reportErr, tt.wantErrIs)
+
+			if tt.wantSame {
+				requireSameError(t, tt.runErr, reportErr)
+			} else {
+				requireOtherError(t, tt.runErr, reportErr)
+			}
+
+			assert.Equal(t, tt.wantOutput, out.written())
+		})
+	}
+}
+
+func requireSameError(t *testing.T, runErr, reportErr error) {
+	t.Helper()
+
+	if runErr == nil || reportErr == nil {
+		require.True(t, runErr == nil && reportErr == nil, "want the same error, got %v and %v", runErr, reportErr)
+
+		return
+	}
+
+	require.Same(t, runErr, reportErr)
+}
+
+func requireOtherError(t *testing.T, runErr, reportErr error) {
+	t.Helper()
+
+	if runErr == nil || reportErr == nil {
+		require.False(t, runErr == nil && reportErr == nil, "want another error, got nil twice")
+
+		return
+	}
+
+	require.NotSame(t, runErr, reportErr)
+}
+
+func exactly(text string) string { return "^" + regexp.QuoteMeta(text) + "$" }
+
+func liveContext(t *testing.T) context.Context {
+	t.Helper()
+
+	return t.Context()
+}
+
+func canceledContext(t *testing.T) context.Context {
+	t.Helper()
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	return ctx
+}
+
+func requireExactError(t *testing.T, want, got error) {
+	t.Helper()
+
+	if want == nil {
+		require.NoError(t, got)
+
+		return
+	}
+
+	require.ErrorIs(t, got, want)
+	require.Regexp(t, exactly(want.Error()), got.Error())
+}
+
+func compensateHeld(
+	ctx context.Context, t *testing.T, s *store, compensate func(context.Context, order) error,
+) (bool, error) {
+	t.Helper()
+
+	key := sagas.IdempotencyKey(ctx)
+
+	first, err := s.put(t.Context(), key)
+	require.NoError(t, err)
+
+	compensateErr := compensate(ctx, order{})
+
+	again, err := s.put(t.Context(), key)
+	require.NoError(t, err)
+
+	return again == first, compensateErr
+}
+
+func Test_pay_Compensate(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		newContext func(t *testing.T) context.Context
+		wantHeld   bool
+		wantErr    error
+	}{
+		{
+			name:       "[Success] When: the store holds the key ; Should: remove the key",
+			newContext: liveContext,
+		},
+		{
+			name:       "[Fail] When: the context is canceled ; Should: hand back the store error and keep the key",
+			newContext: canceledContext,
+			wantHeld:   true,
+			wantErr:    context.Canceled,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc := newServices()
+			step := newPay(svc)
+			s := svc.provider.charges
+
+			held, err := compensateHeld(tt.newContext(t), t, s, step.Compensate)
+
+			requireExactError(t, tt.wantErr, err)
+			assert.Equal(t, tt.wantHeld, held)
 		})
 	}
 }

@@ -5,8 +5,8 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"io"
-	"io/fs"
 	"os"
+	"regexp"
 	"syscall"
 	"testing"
 
@@ -87,10 +87,8 @@ func Test_run(t *testing.T) {
 			err := run(out.writer)
 
 			if tt.wantErr != nil {
-				var pathErr *fs.PathError
-
-				require.ErrorAs(t, err, &pathErr)
 				require.ErrorIs(t, err, tt.wantErr)
+				require.Regexp(t, writeFailure, err.Error())
 			} else {
 				require.NoError(t, err)
 			}
@@ -171,36 +169,70 @@ func rejectingWrite(n int) writerFactory {
 
 const orderID = "order-1"
 
+const writeFailure = "^write /.+/out: bad file descriptor$"
+
 const incompleteResult = "order-1: incomplete, pending: [ship notify]\n"
 
 const recordedLines = "reserve: StockID=\"order/order-1/reserve\"\n" +
 	"charge: ChargeID=\"order/order-1/charge\"\n"
 
+func runOrder(t *testing.T, carrier string, runs int) (*sagas.MemoryJournal, error) {
+	t.Helper()
+
+	journal := sagas.NewMemoryJournal()
+
+	saga, err := newSaga(journal)
+	require.NoError(t, err)
+
+	var runErr error
+
+	for range runs {
+		runErr = saga.Run(t.Context(), &order{ID: orderID, Carrier: carrier})
+	}
+
+	return journal, runErr
+}
+
 func Test_inspectRun(t *testing.T) {
 	t.Parallel()
 
+	completedJournal, completedErr := runOrder(t, carrierOpen, 1)
+	closedJournal, closedErr := runOrder(t, carrierClosed, 1)
+	existsJournal, existsErr := runOrder(t, carrierOpen, 2)
+	_, noEventsErr := closedJournal.Events(t.Context(), "order-2")
+
+	var failed *sagas.RunError
+
+	require.NoError(t, completedErr, "the completed fixture must complete")
+	require.ErrorAs(t, closedErr, &failed, "the closed-carrier fixture must be a *sagas.RunError")
+	require.ErrorIs(t, existsErr, sagas.ErrExecutionExists, "the second run must find the execution")
+	require.NotErrorAs(t, existsErr, &failed, "the exists fixture must not be a *sagas.RunError")
+	require.ErrorIs(t, noEventsErr, sagas.ErrNoEvents, "the journal must hold no event of order-2")
+
 	tests := []struct {
-		name       string
-		carrier    string
-		runs       int
-		inspect    string
-		newWriter  writerFactory
-		wantOutput string
-		wantErr    error
+		name           string
+		journal        *sagas.MemoryJournal
+		runErr         error
+		inspect        string
+		newWriter      writerFactory
+		wantOutput     string
+		wantErrIs      error
+		wantErrPattern string
+		wantSame       bool
 	}{
 		{
 			name:       "[Success] When: every step succeeded ; Should: say the run completed and list nothing",
-			carrier:    carrierOpen,
-			runs:       1,
+			journal:    completedJournal,
 			inspect:    orderID,
 			newWriter:  bufferWriter,
 			wantOutput: "order-1: completed\n",
+			wantSame:   true,
 		},
 		{
 			name: "[Success] When: a step past the pivot failed ; " +
 				"Should: list each recorded value, then each pending step and its last event",
-			carrier:   carrierClosed,
-			runs:      1,
+			journal:   closedJournal,
+			runErr:    closedErr,
 			inspect:   orderID,
 			newWriter: bufferWriter,
 			wantOutput: incompleteResult + recordedLines +
@@ -208,54 +240,60 @@ func Test_inspectRun(t *testing.T) {
 				"notify: no event\n",
 		},
 		{
-			name:      "[Fail] When: the execution already exists ; Should: return ErrExecutionExists",
-			carrier:   carrierOpen,
-			runs:      2,
-			inspect:   orderID,
-			newWriter: bufferWriter,
-			wantErr:   sagas.ErrExecutionExists,
+			name:           "[Fail] When: the execution already exists ; Should: hand back the run error itself",
+			journal:        existsJournal,
+			runErr:         existsErr,
+			inspect:        orderID,
+			newWriter:      bufferWriter,
+			wantErrIs:      sagas.ErrExecutionExists,
+			wantErrPattern: exactly(existsErr.Error()),
+			wantSame:       true,
 		},
 		{
-			name:      "[Fail] When: the journal holds no event of the inspected one ; Should: return ErrNoEvents",
-			carrier:   carrierClosed,
-			runs:      1,
-			inspect:   "order-2",
-			newWriter: bufferWriter,
-			wantErr:   sagas.ErrNoEvents,
+			name:           "[Fail] When: the journal holds no event of the inspected one ; Should: return its error",
+			journal:        closedJournal,
+			runErr:         closedErr,
+			inspect:        "order-2",
+			newWriter:      bufferWriter,
+			wantErrIs:      sagas.ErrNoEvents,
+			wantErrPattern: exactly(noEventsErr.Error()),
 		},
 		{
-			name:      "[Fail] When: the writer fails on the completed line ; Should: return the write error",
-			carrier:   carrierOpen,
-			runs:      1,
-			inspect:   orderID,
-			newWriter: failingWriter,
-			wantErr:   syscall.EBADF,
+			name:           "[Fail] When: the writer fails on the completed line ; Should: return the write error",
+			journal:        completedJournal,
+			inspect:        orderID,
+			newWriter:      failingWriter,
+			wantErrIs:      syscall.EBADF,
+			wantErrPattern: writeFailure,
 		},
 		{
-			name:      "[Fail] When: the writer fails on the result line ; Should: return the write error",
-			carrier:   carrierClosed,
-			runs:      1,
-			inspect:   orderID,
-			newWriter: failingWriter,
-			wantErr:   syscall.EBADF,
+			name:           "[Fail] When: the writer fails on the result line ; Should: return the write error",
+			journal:        closedJournal,
+			runErr:         closedErr,
+			inspect:        orderID,
+			newWriter:      failingWriter,
+			wantErrIs:      syscall.EBADF,
+			wantErrPattern: writeFailure,
 		},
 		{
-			name:       "[Fail] When: the writer fails on the first recorded value ; Should: return the write error",
-			carrier:    carrierClosed,
-			runs:       1,
-			inspect:    orderID,
-			newWriter:  rejectingWrite(2),
-			wantOutput: incompleteResult,
-			wantErr:    errWriteRejected,
+			name:           "[Fail] When: the writer fails on the first recorded value ; Should: return the error",
+			journal:        closedJournal,
+			runErr:         closedErr,
+			inspect:        orderID,
+			newWriter:      rejectingWrite(2),
+			wantOutput:     incompleteResult,
+			wantErrIs:      errWriteRejected,
+			wantErrPattern: exactly(errWriteRejected.Error()),
 		},
 		{
-			name:       "[Fail] When: the writer fails on the first pending step ; Should: return the write error",
-			carrier:    carrierClosed,
-			runs:       1,
-			inspect:    orderID,
-			newWriter:  rejectingWrite(4),
-			wantOutput: incompleteResult + recordedLines,
-			wantErr:    errWriteRejected,
+			name:           "[Fail] When: the writer fails on the first pending step ; Should: return the write error",
+			journal:        closedJournal,
+			runErr:         closedErr,
+			inspect:        orderID,
+			newWriter:      rejectingWrite(4),
+			wantOutput:     incompleteResult + recordedLines,
+			wantErrIs:      errWriteRejected,
+			wantErrPattern: exactly(errWriteRejected.Error()),
 		},
 	}
 
@@ -263,23 +301,25 @@ func Test_inspectRun(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			ctx := t.Context()
-			journal := sagas.NewMemoryJournal()
-
-			saga, err := newSaga(journal)
-			require.NoError(t, err)
-
-			var runErr error
-
-			for range tt.runs {
-				runErr = saga.Run(ctx, &order{ID: orderID, Carrier: tt.carrier})
-			}
-
 			out := tt.newWriter(t)
 
-			err = inspectRun(ctx, out.writer, journal, tt.inspect, runErr)
+			err := inspectRun(t.Context(), out.writer, tt.journal, tt.inspect, tt.runErr)
 
-			require.ErrorIs(t, err, tt.wantErr)
+			if tt.wantErrPattern == "" {
+				require.NoError(t, err)
+			} else {
+				require.Error(t, err)
+				require.Regexp(t, tt.wantErrPattern, err.Error())
+			}
+
+			require.ErrorIs(t, err, tt.wantErrIs)
+
+			if tt.wantSame {
+				requireSameError(t, tt.runErr, err)
+			} else {
+				requireOtherError(t, tt.runErr, err)
+			}
+
 			assert.Equal(t, tt.wantOutput, out.written())
 		})
 	}
@@ -288,11 +328,15 @@ func Test_inspectRun(t *testing.T) {
 func Test_currentEvents(t *testing.T) {
 	t.Parallel()
 
+	_, noEventsErr := sagas.NewMemoryJournal().Events(t.Context(), orderID)
+	require.ErrorIs(t, noEventsErr, sagas.ErrNoEvents, "an empty journal must hold no event")
+
 	tests := []struct {
-		name       string
-		seed       []sagas.Event
-		wantEvents int
-		wantErr    error
+		name           string
+		seed           []sagas.Event
+		wantEvents     int
+		wantErrIs      error
+		wantErrPattern string
 	}{
 		{
 			name:       "[Success] When: the journal holds two events ; Should: return both",
@@ -300,8 +344,9 @@ func Test_currentEvents(t *testing.T) {
 			wantEvents: 2,
 		},
 		{
-			name:    "[Fail] When: the journal holds no event for the execution ; Should: return ErrNoEvents",
-			wantErr: sagas.ErrNoEvents,
+			name:           "[Fail] When: the journal holds no event for the execution ; Should: return its error",
+			wantErrIs:      sagas.ErrNoEvents,
+			wantErrPattern: exactly(noEventsErr.Error()),
 		},
 	}
 
@@ -317,7 +362,8 @@ func Test_currentEvents(t *testing.T) {
 
 			events, err := currentEvents(t.Context(), journal, orderID)
 
-			require.ErrorIs(t, err, tt.wantErr)
+			requireErrorText(t, tt.wantErrPattern, err)
+			require.ErrorIs(t, err, tt.wantErrIs)
 			assert.Len(t, events, tt.wantEvents)
 		})
 	}
@@ -334,11 +380,17 @@ func Test_checkEvents(t *testing.T) {
 	future := sagas.Event{Execution: orderID, Seq: 2, Version: "v0.3.0", Kind: sagas.EventSagaStarted}
 	past := future
 	past.Version = "v0.1.0"
+	futureErr := sagas.CheckEvent(&future)
+	pastErr := sagas.CheckEvent(&past)
+
+	require.Error(t, futureErr, "the newer fixture must be refused")
+	require.Error(t, pastErr, "the older fixture must be refused")
 
 	tests := []struct {
-		name    string
-		events  []sagas.Event
-		wantErr error
+		name           string
+		events         []sagas.Event
+		wantErrIs      error
+		wantErrPattern string
 	}{
 		{
 			name:   "[Success] When: every event has the current Version ; Should: return nil",
@@ -349,14 +401,16 @@ func Test_checkEvents(t *testing.T) {
 			events: nil,
 		},
 		{
-			name:    "[Fail] When: one event has a newer Version ; Should: return ErrInvalidEvent",
-			events:  []sagas.Event{current, future},
-			wantErr: sagas.ErrInvalidEvent,
+			name:           "[Fail] When: one event has a newer Version ; Should: return ErrInvalidEvent",
+			events:         []sagas.Event{current, future},
+			wantErrIs:      sagas.ErrInvalidEvent,
+			wantErrPattern: exactly(`execution "order-1" event 2: ` + futureErr.Error()),
 		},
 		{
-			name:    "[Fail] When: one event has an older Version ; Should: return ErrInvalidEvent",
-			events:  []sagas.Event{current, past},
-			wantErr: sagas.ErrInvalidEvent,
+			name:           "[Fail] When: one event has an older Version ; Should: return ErrInvalidEvent",
+			events:         []sagas.Event{current, past},
+			wantErrIs:      sagas.ErrInvalidEvent,
+			wantErrPattern: exactly(`execution "order-1" event 2: ` + pastErr.Error()),
 		},
 	}
 
@@ -364,7 +418,10 @@ func Test_checkEvents(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			require.ErrorIs(t, checkEvents(orderID, tt.events), tt.wantErr)
+			err := checkEvents(orderID, tt.events)
+
+			requireErrorText(t, tt.wantErrPattern, err)
+			require.ErrorIs(t, err, tt.wantErrIs)
 		})
 	}
 }
@@ -419,6 +476,11 @@ func Test_lastEventOf(t *testing.T) {
 	}
 }
 
+const (
+	reservedLine = `reserve: StockID="S-1"`
+	chargedLine  = `charge: ChargeID="C-1"`
+)
+
 func Test_recordedValues(t *testing.T) {
 	t.Parallel()
 
@@ -426,11 +488,15 @@ func Test_recordedValues(t *testing.T) {
 		return []sagas.FieldValue{{Field: field, Value: jsontext.Value(json)}}
 	}
 
-	started := sagas.Event{Kind: sagas.EventSagaStarted, Values: value("ID", `orderID`)}
+	started := sagas.Event{Kind: sagas.EventSagaStarted, Values: value("ID", `"order-1"`)}
 	reserved := sagas.Event{Step: "reserve", Kind: sagas.EventStepSucceeded, Values: value("StockID", `"S-1"`)}
 	charged := sagas.Event{Step: "charge", Kind: sagas.EventStepSucceeded, Values: value("ChargeID", `"C-1"`)}
 	failed := sagas.Event{Step: shipStep, Kind: sagas.EventStepFailed}
 	empty := sagas.Event{Step: "notify", Kind: sagas.EventStepSucceeded}
+	both := sagas.Event{
+		Step: "reserve", Kind: sagas.EventStepSucceeded,
+		Values: append(value("StockID", `"S-1"`), value("ChargeID", `"C-1"`)...),
+	}
 
 	tests := []struct {
 		name   string
@@ -440,12 +506,17 @@ func Test_recordedValues(t *testing.T) {
 		{
 			name:   "[Success] When: two steps succeeded ; Should: give one line per step in journal order",
 			events: []sagas.Event{started, reserved, failed, charged},
-			want:   []string{`reserve: StockID="S-1"`, `charge: ChargeID="C-1"`},
+			want:   []string{reservedLine, chargedLine},
+		},
+		{
+			name:   "[Success] When: one succeeded event holds two values ; Should: give both lines in value order",
+			events: []sagas.Event{both},
+			want:   []string{reservedLine, `reserve: ChargeID="C-1"`},
 		},
 		{
 			name:   "[Success] When: the steps succeeded in another order ; Should: keep the journal order",
 			events: []sagas.Event{charged, reserved},
-			want:   []string{`charge: ChargeID="C-1"`, `reserve: StockID="S-1"`},
+			want:   []string{chargedLine, reservedLine},
 		},
 		{
 			name:   "[Success] When: only other kinds of event hold values ; Should: give no line",
@@ -454,7 +525,7 @@ func Test_recordedValues(t *testing.T) {
 		{
 			name:   "[Success] When: a succeeded step recorded no value ; Should: give no line for it",
 			events: []sagas.Event{empty, reserved},
-			want:   []string{`reserve: StockID="S-1"`},
+			want:   []string{reservedLine},
 		},
 		{
 			name: "[Success] When: there are no events ; Should: give no line",
@@ -468,4 +539,43 @@ func Test_recordedValues(t *testing.T) {
 			assert.Equal(t, tt.want, recordedValues(tt.events))
 		})
 	}
+}
+
+func requireSameError(t *testing.T, runErr, reportErr error) {
+	t.Helper()
+
+	if runErr == nil || reportErr == nil {
+		require.True(t, runErr == nil && reportErr == nil, "want the same error, got %v and %v", runErr, reportErr)
+
+		return
+	}
+
+	require.Same(t, runErr, reportErr)
+}
+
+func requireOtherError(t *testing.T, runErr, reportErr error) {
+	t.Helper()
+
+	if runErr == nil || reportErr == nil {
+		require.False(t, runErr == nil && reportErr == nil, "want another error, got nil twice")
+
+		return
+	}
+
+	require.NotSame(t, runErr, reportErr)
+}
+
+func exactly(text string) string { return "^" + regexp.QuoteMeta(text) + "$" }
+
+func requireErrorText(t *testing.T, pattern string, err error) {
+	t.Helper()
+
+	if pattern == "" {
+		require.NoError(t, err)
+
+		return
+	}
+
+	require.Error(t, err)
+	require.Regexp(t, pattern, err.Error())
 }

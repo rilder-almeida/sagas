@@ -2,8 +2,8 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"io"
-	"io/fs"
 	"os"
 	"regexp"
 	"syscall"
@@ -13,6 +13,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+const writeFailure = "^write /.+/out: bad file descriptor$"
 
 type sink struct {
 	writer  io.Writer
@@ -86,10 +88,8 @@ func Test_run(t *testing.T) {
 			err := run(out.writer)
 
 			if tt.wantErr != nil {
-				var pathErr *fs.PathError
-
-				require.ErrorAs(t, err, &pathErr)
 				require.ErrorIs(t, err, tt.wantErr)
+				require.Regexp(t, writeFailure, err.Error())
 			} else {
 				require.NoError(t, err)
 			}
@@ -141,6 +141,11 @@ func Test_execute(t *testing.T) {
 	}
 }
 
+const (
+	firstReferral  referralID = "REF-1"
+	secondReferral referralID = "REF-2"
+)
+
 func Test_newSaga(t *testing.T) {
 	t.Parallel()
 
@@ -149,30 +154,33 @@ func Test_newSaga(t *testing.T) {
 		referral     string
 		plan         string
 		wantReport   string
-		wantCredited bool
+		wantReferral referralID
 	}{
 		{
 			name:         "[Success] When: the account has a code ; Should: credit the referral and undo nothing",
 			referral:     "FRIEND",
 			plan:         "basic",
 			wantReport:   "acct-9: completed, referral credited\n",
-			wantCredited: true,
+			wantReferral: firstReferral,
 		},
 		{
-			name:       "[Success] When: the account has no code ; Should: skip the referral and never compensate it",
-			plan:       "basic",
-			wantReport: "acct-9: completed, referral skipped\n",
+			name:         "[Success] When: the account has no code ; Should: skip the referral and never compensate it",
+			plan:         "basic",
+			wantReport:   "acct-9: completed, referral skipped\n",
+			wantReferral: firstReferral,
 		},
 		{
-			name:       "[Fail] When: no code and provision fails ; Should: not compensate the skipped referral",
-			plan:       "dedicated",
-			wantReport: "acct-9: compensated, pending: [], compensated: [register provision]\n",
+			name:         "[Fail] When: no code and provision fails ; Should: not compensate the skipped referral",
+			plan:         "dedicated",
+			wantReport:   "acct-9: compensated, pending: [], compensated: [register provision]\n",
+			wantReferral: firstReferral,
 		},
 		{
-			name:       "[Fail] When: a code and provision fails ; Should: compensate the referral too",
-			referral:   "FRIEND",
-			plan:       "dedicated",
-			wantReport: "acct-9: compensated, pending: [], compensated: [register referral provision]\n",
+			name:         "[Fail] When: a code and provision fails ; Should: compensate the referral too",
+			referral:     "FRIEND",
+			plan:         "dedicated",
+			wantReport:   "acct-9: compensated, pending: [], compensated: [register referral provision]\n",
+			wantReferral: secondReferral,
 		},
 	}
 
@@ -197,7 +205,7 @@ func Test_newSaga(t *testing.T) {
 			id, putErr := svc.referrals.put(t.Context(), key, "FRIEND")
 
 			require.NoError(t, putErr)
-			assert.Equal(t, tt.wantCredited, referralID(id) == a.ReferralID)
+			assert.Equal(t, tt.wantReferral, referralID(id))
 		})
 	}
 }
@@ -248,8 +256,6 @@ func Test_report(t *testing.T) {
 	require.ErrorAs(t, provisionErr, &failed, "the provision fixture must be a *sagas.RunError")
 	require.NotErrorAs(t, nilStateErr, &failed, "the nil-state fixture must not be a *sagas.RunError")
 
-	const writeFailure = "^write /.+/out: bad file descriptor$"
-
 	tests := []struct {
 		name           string
 		newWriter      writerFactory
@@ -263,7 +269,7 @@ func Test_report(t *testing.T) {
 		{
 			name:       "[Success] When: the run completes with a referral ; Should: print the credited line",
 			newWriter:  bufferWriter,
-			referral:   "REF-1",
+			referral:   firstReferral,
 			wantOutput: "acct-9: completed, referral credited\n",
 			wantSame:   true,
 		},
@@ -290,7 +296,7 @@ func Test_report(t *testing.T) {
 		{
 			name:           "[Fail] When: the writer fails on the credited line ; Should: return the write error",
 			newWriter:      failingWriter,
-			referral:       "REF-1",
+			referral:       firstReferral,
 			wantErrIs:      syscall.EBADF,
 			wantErrPattern: writeFailure,
 		},
@@ -333,6 +339,123 @@ func Test_report(t *testing.T) {
 			}
 
 			assert.Equal(t, tt.wantOutput, out.written())
+		})
+	}
+}
+
+func liveContext(t *testing.T) context.Context {
+	t.Helper()
+
+	return t.Context()
+}
+
+func canceledContext(t *testing.T) context.Context {
+	t.Helper()
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	return ctx
+}
+
+func requireExactError(t *testing.T, want, got error) {
+	t.Helper()
+
+	if want == nil {
+		require.NoError(t, got)
+
+		return
+	}
+
+	require.ErrorIs(t, got, want)
+	require.Regexp(t, exactly(want.Error()), got.Error())
+}
+
+func compensateHeld(
+	ctx context.Context, t *testing.T, s *store, compensate compensation,
+) (bool, error) {
+	t.Helper()
+
+	key := sagas.IdempotencyKey(ctx)
+
+	first, err := s.put(t.Context(), key, "basic")
+	require.NoError(t, err)
+
+	compensateErr := compensate(ctx, account{})
+
+	again, err := s.put(t.Context(), key, "basic")
+	require.NoError(t, err)
+
+	return again == first, compensateErr
+}
+
+type compensation func(context.Context, account) error
+
+func Test_newSaga_compensations(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		prefix     string
+		compensate func(s *store) compensation
+		newContext func(t *testing.T) context.Context
+		wantHeld   bool
+		wantErr    error
+	}{
+		{
+			name:       "[Success] When: the register store holds the key ; Should: remove the key",
+			prefix:     "ACC",
+			compensate: func(s *store) compensation { return (&register{accounts: s}).Compensate },
+			newContext: liveContext,
+		},
+		{
+			name:       "[Fail] When: register gets a canceled context ; Should: return its error, keep the key",
+			prefix:     "ACC",
+			compensate: func(s *store) compensation { return (&register{accounts: s}).Compensate },
+			newContext: canceledContext,
+			wantHeld:   true,
+			wantErr:    context.Canceled,
+		},
+		{
+			name:       "[Success] When: the provision store holds the key ; Should: remove the key",
+			prefix:     "SRV",
+			compensate: func(s *store) compensation { return (&provision{servers: s}).Compensate },
+			newContext: liveContext,
+		},
+		{
+			name:       "[Fail] When: provision gets a canceled context ; Should: return its error, keep the key",
+			prefix:     "SRV",
+			compensate: func(s *store) compensation { return (&provision{servers: s}).Compensate },
+			newContext: canceledContext,
+			wantHeld:   true,
+			wantErr:    context.Canceled,
+		},
+		{
+			name:       "[Success] When: the referral store holds the key ; Should: remove the key",
+			prefix:     "REF",
+			compensate: func(s *store) compensation { return (&referral{referrals: s}).Compensate },
+			newContext: liveContext,
+		},
+		{
+			name:       "[Fail] When: referral gets a canceled context ; Should: return its error, keep the key",
+			prefix:     "REF",
+			compensate: func(s *store) compensation { return (&referral{referrals: s}).Compensate },
+			newContext: canceledContext,
+			wantHeld:   true,
+			wantErr:    context.Canceled,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			s := newStore(tt.prefix)
+
+			held, err := compensateHeld(tt.newContext(t), t, s, tt.compensate(s))
+
+			requireExactError(t, tt.wantErr, err)
+			assert.Equal(t, tt.wantHeld, held)
 		})
 	}
 }

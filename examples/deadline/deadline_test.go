@@ -428,3 +428,134 @@ func Test_report(t *testing.T) {
 		})
 	}
 }
+
+func liveContext(t *testing.T) context.Context {
+	t.Helper()
+
+	return t.Context()
+}
+
+func canceledContext(t *testing.T) context.Context {
+	t.Helper()
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	return ctx
+}
+
+func requireExactError(t *testing.T, want, got error) {
+	t.Helper()
+
+	if want == nil {
+		require.NoError(t, got)
+
+		return
+	}
+
+	require.ErrorIs(t, got, want)
+	require.Regexp(t, exactly(want.Error()), got.Error())
+}
+
+func compensateHeld(
+	ctx context.Context, t *testing.T, s *store, compensate compensation,
+) (bool, error) {
+	t.Helper()
+
+	key := sagas.IdempotencyKey(ctx)
+
+	first, err := s.put(t.Context(), key)
+	require.NoError(t, err)
+
+	compensateErr := compensate(ctx, order{})
+
+	again, err := s.put(t.Context(), key)
+	require.NoError(t, err)
+
+	return again == first, compensateErr
+}
+
+type compensation func(context.Context, order) error
+
+func Test_newSaga_compensations(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		prefix     string
+		compensate func(s *store) compensation
+		newContext func(t *testing.T) context.Context
+		wantHeld   bool
+		wantErr    error
+	}{
+		{
+			name:       "[Success] When: the reserve store holds the key ; Should: remove the key",
+			prefix:     "STK",
+			compensate: func(s *store) compensation { return (&reserve{stock: s}).Compensate },
+			newContext: liveContext,
+		},
+		{
+			name:       "[Fail] When: reserve gets a canceled context ; Should: return its error, keep the key",
+			prefix:     "STK",
+			compensate: func(s *store) compensation { return (&reserve{stock: s}).Compensate },
+			newContext: canceledContext,
+			wantHeld:   true,
+			wantErr:    context.Canceled,
+		},
+		{
+			name:       "[Success] When: the invoice store holds the key ; Should: remove the key",
+			prefix:     "INV",
+			compensate: func(s *store) compensation { return (&invoice{ledger: s}).Compensate },
+			newContext: liveContext,
+		},
+		{
+			name:       "[Fail] When: invoice gets a canceled context ; Should: return its error, keep the key",
+			prefix:     "INV",
+			compensate: func(s *store) compensation { return (&invoice{ledger: s}).Compensate },
+			newContext: canceledContext,
+			wantHeld:   true,
+			wantErr:    context.Canceled,
+		},
+		{
+			name:       "[Success] When: the pack store holds the key ; Should: remove the key",
+			prefix:     "PCK",
+			compensate: func(s *store) compensation { return (&pack{dock: s}).Compensate },
+			newContext: liveContext,
+		},
+		{
+			name:       "[Fail] When: pack gets a canceled context ; Should: return its error, keep the key",
+			prefix:     "PCK",
+			compensate: func(s *store) compensation { return (&pack{dock: s}).Compensate },
+			newContext: canceledContext,
+			wantHeld:   true,
+			wantErr:    context.Canceled,
+		},
+		{
+			name:       "[Success] When: the tag store holds the key ; Should: remove the key",
+			prefix:     "LBL",
+			compensate: func(s *store) compensation { return (&tag{labels: s}).Compensate },
+			newContext: liveContext,
+		},
+		{
+			name:       "[Fail] When: tag gets a canceled context ; Should: return its error, keep the key",
+			prefix:     "LBL",
+			compensate: func(s *store) compensation { return (&tag{labels: s}).Compensate },
+			newContext: canceledContext,
+			wantHeld:   true,
+			wantErr:    context.Canceled,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			s := newStore(tt.prefix)
+
+			held, err := compensateHeld(tt.newContext(t), t, s, tt.compensate(s))
+
+			requireExactError(t, tt.wantErr, err)
+			assert.Equal(t, tt.wantHeld, held)
+		})
+	}
+}
