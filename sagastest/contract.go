@@ -264,7 +264,8 @@ func repeatCase[S any, W Services[S]](name string, state S, step string) Case[W]
 }
 
 // TestCompensations runs each case of CompensationCases in a subtest named after it. It calls newServices with t for
-// the clean run and with the t of the subtest for each case. Each call must return a fresh value over fresh fakes.
+// the clean run and with the t of the subtest for each case. Each call must return a fresh value over fresh fakes. The
+// test suite adds sagas.WithMaxConcurrency(1) to the options, so each case runs one step or compensation at a time.
 func TestCompensations[S any, W CompensationServices[S]](
 	t *testing.T, name string, state S, newServices func(*testing.T) W,
 ) {
