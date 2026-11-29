@@ -12,10 +12,10 @@ import (
 )
 
 // Services is the test type that holds the fakes of one case. Flow returns the flow over those fakes. Check checks the
-// fakes and the final state after the run. If the type also has an Options() []sagas.Option method, the kit builds the
-// saga with those options and adds its own middleware after them. For a saga with an observer, the factory makes the
-// queue with sagas.NewMemoryEventQueue, passes it in Options with sagas.WithEventQueue, and closes it with Close in
-// t.Cleanup.
+// fakes and the final state after the run. If the type also has an Options() []sagas.Option method, the test suite
+// builds the saga with those options and adds its own middleware after them. For a saga with an observer, the factory
+// makes the queue with sagas.NewMemoryEventQueue, passes it in Options with sagas.WithEventQueue, and closes it with
+// Close in t.Cleanup.
 type Services[S any] interface {
 	Flow() *sagas.Group
 	Check(ctx context.Context, final *S) error
@@ -46,7 +46,7 @@ func (c Case[W]) Run(ctx context.Context, services W) error {
 var (
 	// ErrCleanRun reports a clean run that failed, recorded no call, or ran a step that the flow does not name.
 	ErrCleanRun = errors.New("sagastest: clean run failed")
-	// ErrNoStepToTest reports a flow with no step that the kit tests.
+	// ErrNoStepToTest reports a flow with no step that a test suite tests.
 	ErrNoStepToTest = errors.New("sagastest: no step to test")
 	// ErrNotStarted reports a step that the case exercises and that did not start.
 	ErrNotStarted = errors.New("sagastest: step did not start")

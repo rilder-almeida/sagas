@@ -429,6 +429,43 @@ func ExampleStep_attemptTimeout() {
 	// slow: unknown
 }
 
+type nap struct{ sagas.Step[trip, sagas.None] }
+
+func (*nap) Execute(context.Context, trip) error {
+	time.Sleep(10 * time.Millisecond)
+
+	return nil
+}
+
+func ExampleWithMaxConcurrency() {
+	say := sagas.MiddlewareFunc(func(ctx context.Context, info sagas.CallInfo, call sagas.Call) error {
+		if _, err := fmt.Println("start", info.Step); err != nil {
+			return err
+		}
+
+		callErr := call(ctx)
+		_, err := fmt.Println("end", info.Step)
+
+		return errors.Join(callErr, err)
+	})
+
+	saga, err := sagas.New[trip]("trip", sagas.Parallel(&nap{Name: "flight"}, &nap{Name: "hotel"}),
+		sagas.WithMaxConcurrency(1), sagas.WithMiddleware(say))
+	if err != nil {
+		panic(err)
+	}
+
+	if err = saga.Run(context.Background(), &trip{ID: tripID}); err != nil {
+		panic(err)
+	}
+
+	// Output:
+	// start flight
+	// end flight
+	// start hotel
+	// end hotel
+}
+
 func ExampleInspect() {
 	reports, err := sagas.Inspect[trip](sagas.Sequence(&flight{}, &hotel{}, &charge{}, &email{}))
 	if err != nil {
