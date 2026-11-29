@@ -396,7 +396,6 @@ func Test_newSaga_compensations(t *testing.T) {
 
 	tests := []struct {
 		name       string
-		prefix     string
 		compensate func(s *store) compensation
 		newContext func(t *testing.T) context.Context
 		wantHeld   bool
@@ -404,13 +403,11 @@ func Test_newSaga_compensations(t *testing.T) {
 	}{
 		{
 			name:       "[Success] When: the register store holds the key ; Should: remove the key",
-			prefix:     "ACC",
 			compensate: func(s *store) compensation { return (&register{accounts: s}).Compensate },
 			newContext: liveContext,
 		},
 		{
 			name:       "[Fail] When: register gets a canceled context ; Should: return its error, keep the key",
-			prefix:     "ACC",
 			compensate: func(s *store) compensation { return (&register{accounts: s}).Compensate },
 			newContext: canceledContext,
 			wantHeld:   true,
@@ -418,13 +415,11 @@ func Test_newSaga_compensations(t *testing.T) {
 		},
 		{
 			name:       "[Success] When: the provision store holds the key ; Should: remove the key",
-			prefix:     "SRV",
 			compensate: func(s *store) compensation { return (&provision{servers: s}).Compensate },
 			newContext: liveContext,
 		},
 		{
 			name:       "[Fail] When: provision gets a canceled context ; Should: return its error, keep the key",
-			prefix:     "SRV",
 			compensate: func(s *store) compensation { return (&provision{servers: s}).Compensate },
 			newContext: canceledContext,
 			wantHeld:   true,
@@ -432,13 +427,11 @@ func Test_newSaga_compensations(t *testing.T) {
 		},
 		{
 			name:       "[Success] When: the referral store holds the key ; Should: remove the key",
-			prefix:     "REF",
 			compensate: func(s *store) compensation { return (&referral{referrals: s}).Compensate },
 			newContext: liveContext,
 		},
 		{
 			name:       "[Fail] When: referral gets a canceled context ; Should: return its error, keep the key",
-			prefix:     "REF",
 			compensate: func(s *store) compensation { return (&referral{referrals: s}).Compensate },
 			newContext: canceledContext,
 			wantHeld:   true,
@@ -450,7 +443,7 @@ func Test_newSaga_compensations(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			s := newStore(tt.prefix)
+			s := newStore("KEY")
 
 			held, err := compensateHeld(tt.newContext(t), t, s, tt.compensate(s))
 

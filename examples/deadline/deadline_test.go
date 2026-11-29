@@ -482,7 +482,6 @@ func Test_newSaga_compensations(t *testing.T) {
 
 	tests := []struct {
 		name       string
-		prefix     string
 		compensate func(s *store) compensation
 		newContext func(t *testing.T) context.Context
 		wantHeld   bool
@@ -490,13 +489,11 @@ func Test_newSaga_compensations(t *testing.T) {
 	}{
 		{
 			name:       "[Success] When: the reserve store holds the key ; Should: remove the key",
-			prefix:     "STK",
 			compensate: func(s *store) compensation { return (&reserve{stock: s}).Compensate },
 			newContext: liveContext,
 		},
 		{
 			name:       "[Fail] When: reserve gets a canceled context ; Should: return its error, keep the key",
-			prefix:     "STK",
 			compensate: func(s *store) compensation { return (&reserve{stock: s}).Compensate },
 			newContext: canceledContext,
 			wantHeld:   true,
@@ -504,13 +501,11 @@ func Test_newSaga_compensations(t *testing.T) {
 		},
 		{
 			name:       "[Success] When: the invoice store holds the key ; Should: remove the key",
-			prefix:     "INV",
 			compensate: func(s *store) compensation { return (&invoice{ledger: s}).Compensate },
 			newContext: liveContext,
 		},
 		{
 			name:       "[Fail] When: invoice gets a canceled context ; Should: return its error, keep the key",
-			prefix:     "INV",
 			compensate: func(s *store) compensation { return (&invoice{ledger: s}).Compensate },
 			newContext: canceledContext,
 			wantHeld:   true,
@@ -518,13 +513,11 @@ func Test_newSaga_compensations(t *testing.T) {
 		},
 		{
 			name:       "[Success] When: the pack store holds the key ; Should: remove the key",
-			prefix:     "PCK",
 			compensate: func(s *store) compensation { return (&pack{dock: s}).Compensate },
 			newContext: liveContext,
 		},
 		{
 			name:       "[Fail] When: pack gets a canceled context ; Should: return its error, keep the key",
-			prefix:     "PCK",
 			compensate: func(s *store) compensation { return (&pack{dock: s}).Compensate },
 			newContext: canceledContext,
 			wantHeld:   true,
@@ -532,13 +525,11 @@ func Test_newSaga_compensations(t *testing.T) {
 		},
 		{
 			name:       "[Success] When: the tag store holds the key ; Should: remove the key",
-			prefix:     "LBL",
 			compensate: func(s *store) compensation { return (&tag{labels: s}).Compensate },
 			newContext: liveContext,
 		},
 		{
 			name:       "[Fail] When: tag gets a canceled context ; Should: return its error, keep the key",
-			prefix:     "LBL",
 			compensate: func(s *store) compensation { return (&tag{labels: s}).Compensate },
 			newContext: canceledContext,
 			wantHeld:   true,
@@ -550,7 +541,7 @@ func Test_newSaga_compensations(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			s := newStore(tt.prefix)
+			s := newStore("KEY")
 
 			held, err := compensateHeld(tt.newContext(t), t, s, tt.compensate(s))
 
