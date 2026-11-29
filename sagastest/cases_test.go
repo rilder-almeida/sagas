@@ -55,14 +55,6 @@ func (s *traceStep) Execute(context.Context, probeState) error {
 	return nil
 }
 
-func (s *traceStep) Compensate(context.Context, probeState) error {
-	s.trace.add("undo start " + s.Name)
-	time.Sleep(time.Millisecond)
-	s.trace.add("undo end " + s.Name)
-
-	return nil
-}
-
 func Test_planOf(t *testing.T) {
 	t.Parallel()
 
