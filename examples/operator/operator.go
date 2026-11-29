@@ -125,6 +125,12 @@ func inspectRun(ctx context.Context, w io.Writer, journal sagas.EventReader, exe
 		return err
 	}
 
+	for _, line := range recordedValues(events) {
+		if _, err = fmt.Fprintln(w, line); err != nil {
+			return err
+		}
+	}
+
 	for _, step := range failed.Pending {
 		if _, err = fmt.Fprintf(w, "%s: %s\n", step, lastEventOf(events, step)); err != nil {
 			return err
@@ -165,6 +171,22 @@ func lastEventOf(events []sagas.Event, step string) string {
 	}
 
 	return "no event"
+}
+
+func recordedValues(events []sagas.Event) []string {
+	var lines []string
+
+	for i := range events {
+		if events[i].Kind != sagas.EventStepSucceeded {
+			continue
+		}
+
+		for _, v := range events[i].Values {
+			lines = append(lines, fmt.Sprintf("%s: %s=%s", events[i].Step, v.Field, v.Value))
+		}
+	}
+
+	return lines
 }
 
 // --8<-- [end:inspect-run]

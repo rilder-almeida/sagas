@@ -71,7 +71,7 @@ type (
 
 type order struct {
 	ID       string `sagas:"id"`
-	Card     string
+	Card     string `sagas:"secret"`
 	ChargeID chargeID
 }
 
@@ -297,8 +297,10 @@ func newServices() *services {
 	}
 }
 
-func newSaga(s *services) (*sagas.Saga[order], error) {
-	return sagas.New[order]("payment", sagas.Sequence(newPay(s)), sagas.WithMiddleware(s.limit))
+func newSaga(s *services, opts ...sagas.Option) (*sagas.Saga[order], error) {
+	opts = append([]sagas.Option{sagas.WithMiddleware(s.limit)}, opts...)
+
+	return sagas.New[order]("payment", sagas.Sequence(newPay(s)), opts...)
 }
 
 // --8<-- [end:saga]

@@ -94,49 +94,12 @@ type account struct {
 
 // --8<-- [end:state]
 
-// --8<-- [start:undone]
-
-type undone struct {
-	mu    sync.Mutex
-	names []string
-}
-
-func (u *undone) add(name string) {
-	u.mu.Lock()
-	defer u.mu.Unlock()
-
-	u.names = append(u.names, name)
-}
-
-func (u *undone) release(ctx context.Context, s *store, name string) error {
-	if err := s.removeIfPresent(ctx, sagas.IdempotencyKey(ctx)); err != nil {
-		return err
-	}
-
-	u.add(name)
-
-	return nil
-}
-
-func (u *undone) take() []string {
-	u.mu.Lock()
-	defer u.mu.Unlock()
-
-	names := u.names
-	u.names = nil
-
-	return names
-}
-
-// --8<-- [end:undone]
-
 // --8<-- [start:steps]
 
 type register struct {
 	sagas.Step[account, accountID]
 
 	accounts *store
-	undone   *undone
 }
 
 func (r *register) Execute(ctx context.Context, a account) (accountID, error) {
@@ -146,14 +109,13 @@ func (r *register) Execute(ctx context.Context, a account) (accountID, error) {
 }
 
 func (r *register) Compensate(ctx context.Context, _ account) error {
-	return r.undone.release(ctx, r.accounts, "register")
+	return r.accounts.removeIfPresent(ctx, sagas.IdempotencyKey(ctx))
 }
 
 type provision struct {
 	sagas.Step[account, serverID]
 
 	servers *store
-	undone  *undone
 }
 
 func (p *provision) Execute(ctx context.Context, a account) (serverID, error) {
@@ -166,7 +128,7 @@ func (p *provision) Execute(ctx context.Context, a account) (serverID, error) {
 }
 
 func (p *provision) Compensate(ctx context.Context, _ account) error {
-	return p.undone.release(ctx, p.servers, "provision")
+	return p.servers.removeIfPresent(ctx, sagas.IdempotencyKey(ctx))
 }
 
 type charge struct {
@@ -201,7 +163,6 @@ type referral struct {
 	sagas.Step[account, referralID]
 
 	referrals *store
-	undone    *undone
 }
 
 func (*referral) Enabled(_ context.Context, a account) bool { return a.Referral != "" }
@@ -213,7 +174,7 @@ func (r *referral) Execute(ctx context.Context, a account) (referralID, error) {
 }
 
 func (r *referral) Compensate(ctx context.Context, _ account) error {
-	return r.undone.release(ctx, r.referrals, "referral")
+	return r.referrals.removeIfPresent(ctx, sagas.IdempotencyKey(ctx))
 }
 
 // --8<-- [end:referral]
@@ -226,7 +187,6 @@ type services struct {
 	servers   *store
 	payments  *store
 	mails     *store
-	undone    *undone
 }
 
 func newServices() *services {
@@ -236,15 +196,14 @@ func newServices() *services {
 		servers:   newStore("SRV", "dedicated"),
 		payments:  newStore("PAY"),
 		mails:     newStore("MAIL"),
-		undone:    &undone{},
 	}
 }
 
 func newSaga(s *services) (*sagas.Saga[account], error) {
 	return sagas.New[account]("signup", sagas.Sequence(
-		&register{accounts: s.accounts, undone: s.undone},
-		&referral{referrals: s.referrals, undone: s.undone},
-		&provision{servers: s.servers, undone: s.undone},
+		&register{accounts: s.accounts},
+		&referral{referrals: s.referrals},
+		&provision{servers: s.servers},
 		&charge{payments: s.payments},
 		&welcome{mails: s.mails},
 	))
@@ -271,7 +230,7 @@ func run(w io.Writer) error {
 	for i := range accounts {
 		runErr := saga.Run(context.Background(), &accounts[i])
 
-		if reportErr := report(w, &accounts[i], svc.undone.take(), runErr); reportErr != nil {
+		if reportErr := report(w, &accounts[i], runErr); reportErr != nil {
 			return reportErr
 		}
 	}
@@ -279,7 +238,7 @@ func run(w io.Writer) error {
 	return nil
 }
 
-func report(w io.Writer, a *account, ran []string, runErr error) error {
+func report(w io.Writer, a *account, runErr error) error {
 	var failed *sagas.RunError
 
 	switch {
@@ -292,7 +251,8 @@ func report(w io.Writer, a *account, ran []string, runErr error) error {
 
 		return err
 	case errors.As(runErr, &failed):
-		_, err := fmt.Fprintf(w, "%s: %s, pending: %v, undone: %v\n", a.ID, failed.Kind.Name(), failed.Pending, ran)
+		_, err := fmt.Fprintf(w, "%s: %s, pending: %v, compensated: %v\n",
+			a.ID, failed.Kind.Name(), failed.Pending, failed.Compensated)
 
 		return err
 	default:

@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"encoding/json/jsontext"
+	"errors"
 	"io"
 	"io/fs"
 	"os"
@@ -65,7 +67,7 @@ func Test_run(t *testing.T) {
 		{
 			name:      "[Success] When: the writer accepts all writes ; Should: print the result and each pending step",
 			newWriter: bufferWriter,
-			wantOutput: "order-1: incomplete, pending: [ship notify]\n" +
+			wantOutput: incompleteResult + recordedLines +
 				"ship: last event step-failed, error: carrier is closed\n" +
 				"notify: no event\n",
 		},
@@ -140,6 +142,40 @@ func Test_execute(t *testing.T) {
 	}
 }
 
+var errWriteRejected = errors.New("write rejected")
+
+type rejectingWriter struct {
+	reject int
+	writes int
+	buf    bytes.Buffer
+}
+
+func (w *rejectingWriter) Write(p []byte) (int, error) {
+	w.writes++
+	if w.writes == w.reject {
+		return 0, errWriteRejected
+	}
+
+	return w.buf.Write(p)
+}
+
+func rejectingWrite(n int) writerFactory {
+	return func(t *testing.T) sink {
+		t.Helper()
+
+		w := &rejectingWriter{reject: n}
+
+		return sink{writer: w, written: w.buf.String}
+	}
+}
+
+const orderID = "order-1"
+
+const incompleteResult = "order-1: incomplete, pending: [ship notify]\n"
+
+const recordedLines = "reserve: StockID=\"order/order-1/reserve\"\n" +
+	"charge: ChargeID=\"order/order-1/charge\"\n"
+
 func Test_inspectRun(t *testing.T) {
 	t.Parallel()
 
@@ -147,6 +183,8 @@ func Test_inspectRun(t *testing.T) {
 		name       string
 		carrier    string
 		runs       int
+		inspect    string
+		newWriter  writerFactory
 		wantOutput string
 		wantErr    error
 	}{
@@ -154,21 +192,70 @@ func Test_inspectRun(t *testing.T) {
 			name:       "[Success] When: every step succeeded ; Should: say the run completed and list nothing",
 			carrier:    carrierOpen,
 			runs:       1,
+			inspect:    orderID,
+			newWriter:  bufferWriter,
 			wantOutput: "order-1: completed\n",
 		},
 		{
-			name:    "[Success] When: a step past the pivot failed ; Should: list each pending step and its last event",
-			carrier: carrierClosed,
-			runs:    1,
-			wantOutput: "order-1: incomplete, pending: [ship notify]\n" +
+			name: "[Success] When: a step past the pivot failed ; " +
+				"Should: list each recorded value, then each pending step and its last event",
+			carrier:   carrierClosed,
+			runs:      1,
+			inspect:   orderID,
+			newWriter: bufferWriter,
+			wantOutput: incompleteResult + recordedLines +
 				"ship: last event step-failed, error: carrier is closed\n" +
 				"notify: no event\n",
 		},
 		{
-			name:    "[Fail] When: the execution already exists ; Should: return ErrExecutionExists",
-			carrier: carrierOpen,
-			runs:    2,
-			wantErr: sagas.ErrExecutionExists,
+			name:      "[Fail] When: the execution already exists ; Should: return ErrExecutionExists",
+			carrier:   carrierOpen,
+			runs:      2,
+			inspect:   orderID,
+			newWriter: bufferWriter,
+			wantErr:   sagas.ErrExecutionExists,
+		},
+		{
+			name:      "[Fail] When: the journal holds no event of the inspected one ; Should: return ErrNoEvents",
+			carrier:   carrierClosed,
+			runs:      1,
+			inspect:   "order-2",
+			newWriter: bufferWriter,
+			wantErr:   sagas.ErrNoEvents,
+		},
+		{
+			name:      "[Fail] When: the writer fails on the completed line ; Should: return the write error",
+			carrier:   carrierOpen,
+			runs:      1,
+			inspect:   orderID,
+			newWriter: failingWriter,
+			wantErr:   syscall.EBADF,
+		},
+		{
+			name:      "[Fail] When: the writer fails on the result line ; Should: return the write error",
+			carrier:   carrierClosed,
+			runs:      1,
+			inspect:   orderID,
+			newWriter: failingWriter,
+			wantErr:   syscall.EBADF,
+		},
+		{
+			name:       "[Fail] When: the writer fails on the first recorded value ; Should: return the write error",
+			carrier:    carrierClosed,
+			runs:       1,
+			inspect:    orderID,
+			newWriter:  rejectingWrite(2),
+			wantOutput: incompleteResult,
+			wantErr:    errWriteRejected,
+		},
+		{
+			name:       "[Fail] When: the writer fails on the first pending step ; Should: return the write error",
+			carrier:    carrierClosed,
+			runs:       1,
+			inspect:    orderID,
+			newWriter:  rejectingWrite(4),
+			wantOutput: incompleteResult + recordedLines,
+			wantErr:    errWriteRejected,
 		},
 	}
 
@@ -185,15 +272,15 @@ func Test_inspectRun(t *testing.T) {
 			var runErr error
 
 			for range tt.runs {
-				runErr = saga.Run(ctx, &order{ID: "order-1", Carrier: tt.carrier})
+				runErr = saga.Run(ctx, &order{ID: orderID, Carrier: tt.carrier})
 			}
 
-			var out bytes.Buffer
+			out := tt.newWriter(t)
 
-			err = inspectRun(ctx, &out, journal, "order-1", runErr)
+			err = inspectRun(ctx, out.writer, journal, tt.inspect, runErr)
 
 			require.ErrorIs(t, err, tt.wantErr)
-			assert.Equal(t, tt.wantOutput, out.String())
+			assert.Equal(t, tt.wantOutput, out.written())
 		})
 	}
 }
@@ -228,7 +315,7 @@ func Test_currentEvents(t *testing.T) {
 				require.NoError(t, journal.Append(t.Context(), &tt.seed[i]))
 			}
 
-			events, err := currentEvents(t.Context(), journal, "order-1")
+			events, err := currentEvents(t.Context(), journal, orderID)
 
 			require.ErrorIs(t, err, tt.wantErr)
 			assert.Len(t, events, tt.wantEvents)
@@ -237,14 +324,14 @@ func Test_currentEvents(t *testing.T) {
 }
 
 func eventAt(seq int, kind sagas.EventKind) sagas.Event {
-	return sagas.Event{Execution: "order-1", Seq: seq, Version: sagas.EventVersion, Kind: kind}
+	return sagas.Event{Execution: orderID, Seq: seq, Version: sagas.EventVersion, Kind: kind}
 }
 
 func Test_checkEvents(t *testing.T) {
 	t.Parallel()
 
 	current := eventAt(1, sagas.EventSagaStarted)
-	future := sagas.Event{Execution: "order-1", Seq: 2, Version: "v0.3.0", Kind: sagas.EventSagaStarted}
+	future := sagas.Event{Execution: orderID, Seq: 2, Version: "v0.3.0", Kind: sagas.EventSagaStarted}
 	past := future
 	past.Version = "v0.1.0"
 
@@ -277,7 +364,7 @@ func Test_checkEvents(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			require.ErrorIs(t, checkEvents("order-1", tt.events), tt.wantErr)
+			require.ErrorIs(t, checkEvents(orderID, tt.events), tt.wantErr)
 		})
 	}
 }
@@ -328,6 +415,57 @@ func Test_lastEventOf(t *testing.T) {
 			t.Parallel()
 
 			assert.Equal(t, tt.want, lastEventOf(tt.events, tt.step))
+		})
+	}
+}
+
+func Test_recordedValues(t *testing.T) {
+	t.Parallel()
+
+	value := func(field, json string) []sagas.FieldValue {
+		return []sagas.FieldValue{{Field: field, Value: jsontext.Value(json)}}
+	}
+
+	started := sagas.Event{Kind: sagas.EventSagaStarted, Values: value("ID", `orderID`)}
+	reserved := sagas.Event{Step: "reserve", Kind: sagas.EventStepSucceeded, Values: value("StockID", `"S-1"`)}
+	charged := sagas.Event{Step: "charge", Kind: sagas.EventStepSucceeded, Values: value("ChargeID", `"C-1"`)}
+	failed := sagas.Event{Step: shipStep, Kind: sagas.EventStepFailed}
+	empty := sagas.Event{Step: "notify", Kind: sagas.EventStepSucceeded}
+
+	tests := []struct {
+		name   string
+		events []sagas.Event
+		want   []string
+	}{
+		{
+			name:   "[Success] When: two steps succeeded ; Should: give one line per step in journal order",
+			events: []sagas.Event{started, reserved, failed, charged},
+			want:   []string{`reserve: StockID="S-1"`, `charge: ChargeID="C-1"`},
+		},
+		{
+			name:   "[Success] When: the steps succeeded in another order ; Should: keep the journal order",
+			events: []sagas.Event{charged, reserved},
+			want:   []string{`charge: ChargeID="C-1"`, `reserve: StockID="S-1"`},
+		},
+		{
+			name:   "[Success] When: only other kinds of event hold values ; Should: give no line",
+			events: []sagas.Event{started, failed},
+		},
+		{
+			name:   "[Success] When: a succeeded step recorded no value ; Should: give no line for it",
+			events: []sagas.Event{empty, reserved},
+			want:   []string{`reserve: StockID="S-1"`},
+		},
+		{
+			name: "[Success] When: there are no events ; Should: give no line",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, tt.want, recordedValues(tt.events))
 		})
 	}
 }

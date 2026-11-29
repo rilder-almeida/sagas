@@ -8,6 +8,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"slices"
 	"syscall"
 	"testing"
 	"time"
@@ -149,25 +150,30 @@ func Test_newSaga(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name        string
-		cards       []string
-		wantReports string
-		wantOpen    bool
+		name           string
+		cards          []string
+		wantReports    string
+		wantOpen       bool
+		wantCardEvents int
 	}{
 		{
-			name:        "[Success] When: the provider fails twice then answers ; Should: complete on the third call",
-			cards:       []string{cardFlaky},
-			wantReports: "pay-1: completed, provider calls: 3, refunds: 0\n",
+			name: "[Success] When: the provider fails twice then answers ; " +
+				"Should: complete on the third call",
+			cards:          []string{cardFlaky},
+			wantReports:    "pay-1: completed, provider calls: 3, refunds: 0\n",
+			wantCardEvents: 1,
 		},
 		{
-			name:        "[Fail] When: the card is refused ; Should: stop after one call and refund once",
-			cards:       []string{cardRefused},
-			wantReports: "pay-1: compensated, pending: [], outcome: failed, provider calls: 1, refunds: 1\n",
+			name:           "[Fail] When: the card is refused ; Should: stop after one call and refund once",
+			cards:          []string{cardRefused},
+			wantReports:    "pay-1: compensated, pending: [], outcome: failed, provider calls: 1, refunds: 1\n",
+			wantCardEvents: 1,
 		},
 		{
-			name:        "[Fail] When: the provider never answers ; Should: end unknown and refund the charge",
-			cards:       []string{cardSilent},
-			wantReports: "pay-1: compensated, pending: [], outcome: unknown, provider calls: 3, refunds: 1\n",
+			name:           "[Fail] When: the provider never answers ; Should: end unknown and refund the charge",
+			cards:          []string{cardSilent},
+			wantReports:    "pay-1: compensated, pending: [], outcome: unknown, provider calls: 3, refunds: 1\n",
+			wantCardEvents: 1,
 		},
 		{
 			name:  "[Fail] When: the breaker opened on earlier runs ; Should: reject without a call and still refund",
@@ -175,7 +181,8 @@ func Test_newSaga(t *testing.T) {
 			wantReports: "pay-1: compensated, pending: [], outcome: failed, provider calls: 1, refunds: 1\n" +
 				"pay-2: compensated, pending: [], outcome: unknown, provider calls: 3, refunds: 1\n" +
 				"pay-3: compensated, pending: [], outcome: failed, provider calls: 0, refunds: 1\n",
-			wantOpen: true,
+			wantOpen:       true,
+			wantCardEvents: 3,
 		},
 	}
 
@@ -184,13 +191,15 @@ func Test_newSaga(t *testing.T) {
 			t.Parallel()
 
 			svc := newServices()
+			journal := sagas.NewMemoryJournal()
 
-			saga, err := newSaga(svc)
+			saga, err := newSaga(svc, sagas.WithJournal(journal))
 			require.NoError(t, err)
 
 			var (
-				out    bytes.Buffer
-				runErr error
+				out        bytes.Buffer
+				runErr     error
+				cardValues []string
 			)
 
 			for i, card := range tt.cards {
@@ -198,12 +207,32 @@ func Test_newSaga(t *testing.T) {
 				runErr = saga.Run(t.Context(), &o)
 
 				require.NoError(t, report(&out, &o, svc.provider.take(), runErr))
+
+				events, eventsErr := journal.Events(t.Context(), o.ID)
+				require.NoError(t, eventsErr)
+
+				cardValues = append(cardValues, cardValuesOf(events)...)
 			}
 
 			assert.Equal(t, tt.wantReports, out.String())
 			assert.Equal(t, tt.wantOpen, errors.Is(runErr, errOpen))
+			assert.Equal(t, slices.Repeat([]string{""}, tt.wantCardEvents), cardValues)
 		})
 	}
+}
+
+func cardValuesOf(events []sagas.Event) []string {
+	var values []string
+
+	for i := range events {
+		for _, v := range events[i].Values {
+			if v.Field == "Card" {
+				values = append(values, string(v.Value))
+			}
+		}
+	}
+
+	return values
 }
 
 type probe struct {
