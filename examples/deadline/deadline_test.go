@@ -70,11 +70,11 @@ func Test_run(t *testing.T) {
 		{
 			name:      "[Success] When: the writer accepts all writes ; Should: print the five runs",
 			newWriter: bufferWriter,
-			wantOutput: "grace-long: compensated, pending: [], undone: [invoice pack reserve tag]\n" +
-				"grace-short: compensation-failed, pending: [reserve pack tag], undone: [invoice], grace ended\n" +
-				"block: compensation-failed, pending: [reserve invoice], undone: [pack tag]\n" +
-				"continue: compensation-failed, pending: [invoice], undone: [pack reserve tag]\n" +
-				"halt: compensation-failed, pending: [reserve invoice pack], undone: [tag]\n",
+			wantOutput: "grace-long: compensated, pending: [], compensated: [reserve invoice pack tag]\n" +
+				"grace-short: compensation-failed, pending: [reserve pack tag], compensated: [invoice], grace ended\n" +
+				"block: compensation-failed, pending: [reserve invoice], compensated: [pack tag]\n" +
+				"continue: compensation-failed, pending: [invoice], compensated: [reserve pack tag]\n" +
+				"block-all: compensation-failed, pending: [reserve invoice pack], compensated: [tag]\n",
 		},
 		{
 			name:      "[Fail] When: the writer fails ; Should: return the write error and write nothing",
@@ -169,14 +169,15 @@ func Test_newSaga(t *testing.T) {
 		{
 			name:       "[Success] When: the grace period is long enough ; Should: undo every step after the deadline",
 			grace:      longGrace,
-			wantReport: "t-1: compensated, pending: [], undone: [invoice pack reserve tag]\n",
+			wantReport: "t-1: compensated, pending: [], compensated: [reserve invoice pack tag]\n",
 			wantHeld:   []string{},
 		},
 		{
-			name:         "[Fail] When: a compensation outlasts the grace ; Should: end with ErrGraceEnded",
-			grace:        shortGrace,
-			fault:        faultSlowUndo,
-			wantReport:   "t-1: compensation-failed, pending: [reserve pack tag], undone: [invoice], grace ended\n",
+			name:  "[Fail] When: a compensation outlasts the grace ; Should: end with ErrGraceEnded",
+			grace: shortGrace,
+			fault: faultSlowUndo,
+			wantReport: "t-1: compensation-failed, pending: [reserve pack tag], compensated: [invoice], " +
+				"grace ended\n",
 			wantHeld:     []string{packStep, reserveStep, tagStep},
 			wantGraceEnd: true,
 		},
@@ -185,7 +186,7 @@ func Test_newSaga(t *testing.T) {
 			grace:      longGrace,
 			policy:     sagas.Block,
 			fault:      faultInvoiceUndo,
-			wantReport: "t-1: compensation-failed, pending: [reserve invoice], undone: [pack tag]\n",
+			wantReport: "t-1: compensation-failed, pending: [reserve invoice], compensated: [pack tag]\n",
 			wantHeld:   []string{invoiceStep, reserveStep},
 		},
 		{
@@ -193,15 +194,16 @@ func Test_newSaga(t *testing.T) {
 			grace:      longGrace,
 			policy:     sagas.Continue,
 			fault:      faultInvoiceUndo,
-			wantReport: "t-1: compensation-failed, pending: [invoice], undone: [pack reserve tag]\n",
+			wantReport: "t-1: compensation-failed, pending: [invoice], compensated: [reserve pack tag]\n",
 			wantHeld:   []string{invoiceStep},
 		},
 		{
-			name:       "[Fail] When: a compensation fails under halt ; Should: halt every compensation not started",
+			name: "[Fail] When: a compensation fails under block-all ; " +
+				"Should: block every compensation not started",
 			grace:      longGrace,
 			policy:     sagas.BlockAll,
 			fault:      faultInvoiceUndo,
-			wantReport: "t-1: compensation-failed, pending: [reserve invoice pack], undone: [tag]\n",
+			wantReport: "t-1: compensation-failed, pending: [reserve invoice pack], compensated: [tag]\n",
 			wantHeld:   []string{invoiceStep, packStep, reserveStep},
 		},
 	}
@@ -212,7 +214,7 @@ func Test_newSaga(t *testing.T) {
 
 			svc := newServices()
 
-			saga, err := svc.build(tt.grace, tt.policy)
+			saga, err := newSaga(svc, tt.grace, tt.policy)
 			require.NoError(t, err)
 
 			ctx, cancel := context.WithTimeout(t.Context(), callerTimeout)
@@ -225,7 +227,7 @@ func Test_newSaga(t *testing.T) {
 
 			var out bytes.Buffer
 
-			require.NoError(t, report(&out, &o, svc.undone.take(), runErr))
+			require.NoError(t, report(&out, &o, runErr))
 			assert.Equal(t, tt.wantReport, out.String())
 			assert.Equal(t, tt.wantGraceEnd, errors.Is(runErr, sagas.ErrGraceEnded))
 
@@ -267,11 +269,11 @@ func Test_newSaga_blockAllRepeat(t *testing.T) {
 		want     []string
 	}{
 		{
-			name:     "[Success] When: the halt scenario runs with no gate many times ; Should: print one report line",
-			scenario: "halt",
+			name:     "[Success] When: the block-all scenario runs many times ; Should: print one report line",
+			scenario: "block-all",
 			runs:     100,
 			timeout:  2 * time.Second,
-			want:     []string{"halt: compensation-failed, pending: [reserve invoice pack], undone: [tag]\n"},
+			want:     []string{"block-all: compensation-failed, pending: [reserve invoice pack], compensated: [tag]\n"},
 		},
 	}
 
@@ -305,7 +307,7 @@ func Test_newSaga_blockAllRepeat(t *testing.T) {
 
 					var out bytes.Buffer
 
-					errs[i] = report(&out, &o, svc.undone.take(), runErr)
+					errs[i] = report(&out, &o, runErr)
 					lines[i] = out.String()
 				})
 			}

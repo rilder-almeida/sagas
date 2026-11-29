@@ -82,85 +82,12 @@ type order struct {
 
 // --8<-- [end:state]
 
-type undoGate struct {
-	*sagas.MemoryJournal
-
-	once sync.Once
-	open chan struct{}
-}
-
-func newUndoGate() *undoGate {
-	return &undoGate{MemoryJournal: sagas.NewMemoryJournal(), open: make(chan struct{})}
-}
-
-func (g *undoGate) Append(ctx context.Context, e *sagas.Event) error {
-	if err := g.MemoryJournal.Append(ctx, e); err != nil {
-		return err
-	}
-
-	ended := e.Kind == sagas.EventCompensationFailed || e.Kind == sagas.EventCompensationSucceeded
-	if ended && e.Step == "invoice" {
-		g.once.Do(func() { close(g.open) })
-	}
-
-	return nil
-}
-
-func (g *undoGate) Wrap(ctx context.Context, info sagas.CallInfo, call sagas.Call) error {
-	if info.Step == "tag" && info.Phase == sagas.PhaseCompensate {
-		select {
-		case <-g.open:
-		case <-ctx.Done():
-			return ctx.Err()
-		}
-	}
-
-	return call(ctx)
-}
-
-// --8<-- [start:undone]
-
-type undone struct {
-	mu    sync.Mutex
-	names []string
-}
-
-func (u *undone) add(name string) {
-	u.mu.Lock()
-	defer u.mu.Unlock()
-
-	u.names = append(u.names, name)
-}
-
-func (u *undone) take() []string {
-	u.mu.Lock()
-	defer u.mu.Unlock()
-
-	names := slices.Sorted(slices.Values(u.names))
-	u.names = nil
-
-	return names
-}
-
-func (u *undone) release(ctx context.Context, s *store, name string) error {
-	if err := s.removeIfPresent(ctx, sagas.IdempotencyKey(ctx)); err != nil {
-		return err
-	}
-
-	u.add(name)
-
-	return nil
-}
-
-// --8<-- [end:undone]
-
 // --8<-- [start:steps]
 
 type reserve struct {
 	sagas.Step[order, stockID]
 
-	stock  *store
-	undone *undone
+	stock *store
 }
 
 func (r *reserve) Execute(ctx context.Context, _ order) (stockID, error) {
@@ -170,7 +97,7 @@ func (r *reserve) Execute(ctx context.Context, _ order) (stockID, error) {
 }
 
 func (r *reserve) Compensate(ctx context.Context, _ order) error {
-	return r.undone.release(ctx, r.stock, "reserve")
+	return r.stock.removeIfPresent(ctx, sagas.IdempotencyKey(ctx))
 }
 
 const faultInvoiceUndo = "invoice-undo"
@@ -181,7 +108,6 @@ type invoice struct {
 	sagas.Step[order, invoiceID]
 
 	ledger *store
-	undone *undone
 }
 
 func (i *invoice) Execute(ctx context.Context, _ order) (invoiceID, error) {
@@ -195,14 +121,13 @@ func (i *invoice) Compensate(ctx context.Context, o order) error {
 		return sagas.Permanent(errRefused)
 	}
 
-	return i.undone.release(ctx, i.ledger, "invoice")
+	return i.ledger.removeIfPresent(ctx, sagas.IdempotencyKey(ctx))
 }
 
 type pack struct {
 	sagas.Step[order, packID]
 
-	dock   *store
-	undone *undone
+	dock *store
 }
 
 func (p *pack) Execute(ctx context.Context, _ order) (packID, error) {
@@ -212,7 +137,7 @@ func (p *pack) Execute(ctx context.Context, _ order) (packID, error) {
 }
 
 func (p *pack) Compensate(ctx context.Context, _ order) error {
-	return p.undone.release(ctx, p.dock, "pack")
+	return p.dock.removeIfPresent(ctx, sagas.IdempotencyKey(ctx))
 }
 
 const (
@@ -226,7 +151,6 @@ type tag struct {
 	sagas.Step[order, sagas.None]
 
 	labels *store
-	undone *undone
 }
 
 func (t *tag) Execute(ctx context.Context, _ order) error {
@@ -252,18 +176,18 @@ func (t *tag) Compensate(ctx context.Context, o order) error {
 		}
 	}
 
-	return t.undone.release(ctx, t.labels, "tag")
+	return t.labels.removeIfPresent(ctx, sagas.IdempotencyKey(ctx))
 }
 
 // --8<-- [end:steps]
+
+// --8<-- [start:saga]
 
 type services struct {
 	stock  *store
 	ledger *store
 	dock   *store
 	labels *store
-	undone *undone
-	gate   *undoGate
 }
 
 func newServices() *services {
@@ -272,30 +196,20 @@ func newServices() *services {
 		ledger: newStore("INV"),
 		dock:   newStore("PCK"),
 		labels: newStore("LBL"),
-		undone: &undone{},
-		gate:   newUndoGate(),
 	}
 }
 
-func (s *services) build(grace time.Duration, policy sagas.FailurePolicy) (*sagas.Saga[order], error) {
-	return newSaga(s, grace, policy, sagas.WithJournal(s.gate), sagas.WithMiddleware(s.gate))
-}
-
-// --8<-- [start:saga]
-
-func newSaga(
-	s *services, grace time.Duration, policy sagas.FailurePolicy, opts ...sagas.Option,
-) (*sagas.Saga[order], error) {
+func newSaga(s *services, grace time.Duration, policy sagas.FailurePolicy) (*sagas.Saga[order], error) {
 	return sagas.New[order]("deadline", sagas.Sequence(
-		&reserve{stock: s.stock, undone: s.undone},
+		&reserve{stock: s.stock},
 		sagas.Parallel(
-			&invoice{FailurePolicy: policy, ledger: s.ledger, undone: s.undone},
+			&invoice{FailurePolicy: policy, ledger: s.ledger},
 			sagas.Sequence(
-				&pack{dock: s.dock, undone: s.undone},
-				&tag{labels: s.labels, undone: s.undone},
+				&pack{dock: s.dock},
+				&tag{labels: s.labels},
 			),
 		),
-	), slices.Concat(opts, []sagas.Option{sagas.WithRecoveryTimeout(grace)})...)
+	), sagas.WithRecoveryTimeout(grace))
 }
 
 // --8<-- [end:saga]
@@ -333,7 +247,7 @@ func policyRuns() []scenario {
 	return []scenario{
 		{name: "block", grace: longGrace, policy: sagas.Block, fault: faultInvoiceUndo},
 		{name: "continue", grace: longGrace, policy: sagas.Continue, fault: faultInvoiceUndo},
-		{name: "halt", grace: longGrace, policy: sagas.BlockAll, fault: faultInvoiceUndo},
+		{name: "block-all", grace: longGrace, policy: sagas.BlockAll, fault: faultInvoiceUndo},
 	}
 }
 
@@ -347,7 +261,7 @@ func run(w io.Writer) error {
 	for _, sc := range slices.Concat(graceRuns(), policyRuns()) {
 		svc := newServices()
 
-		saga, err := svc.build(sc.grace, sc.policy)
+		saga, err := newSaga(svc, sc.grace, sc.policy)
 		if err != nil {
 			return err
 		}
@@ -358,7 +272,7 @@ func run(w io.Writer) error {
 
 		cancel()
 
-		if reportErr := report(w, &o, svc.undone.take(), runErr); reportErr != nil {
+		if reportErr := report(w, &o, runErr); reportErr != nil {
 			return reportErr
 		}
 	}
@@ -366,15 +280,15 @@ func run(w io.Writer) error {
 	return nil
 }
 
-func report(w io.Writer, o *order, ran []string, runErr error) error {
+func report(w io.Writer, o *order, runErr error) error {
 	var failed *sagas.RunError
 
 	if !errors.As(runErr, &failed) {
 		return fmt.Errorf("run %s: want a *sagas.RunError: %w", o.ID, runErr)
 	}
 
-	_, err := fmt.Fprintf(w, "%s: %s, pending: %v, undone: %v%s\n",
-		o.ID, failed.Kind.Name(), failed.Pending, ran, graceNote(runErr))
+	_, err := fmt.Fprintf(w, "%s: %s, pending: %v, compensated: %v%s\n",
+		o.ID, failed.Kind.Name(), failed.Pending, failed.Compensated, graceNote(runErr))
 
 	return err
 }
