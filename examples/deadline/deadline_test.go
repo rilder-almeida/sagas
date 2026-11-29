@@ -321,3 +321,70 @@ func Test_newSaga_blockAllRepeat(t *testing.T) {
 		})
 	}
 }
+
+func Test_report(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name        string
+		grace       time.Duration
+		fault       string
+		nilState    bool
+		wantOutput  string
+		wantErrIs   error
+		wantErrText string
+	}{
+		{
+			name:       "[Success] When: the grace period is long enough ; Should: print the line with no grace note",
+			grace:      longGrace,
+			wantOutput: "t-2: compensated, pending: [], compensated: [reserve invoice pack tag]\n",
+		},
+		{
+			name:  "[Success] When: a compensation outlasts the grace ; Should: print the line with the grace note",
+			grace: shortGrace,
+			fault: faultSlowUndo,
+			wantOutput: "t-2: compensation-failed, pending: [reserve pack tag], compensated: [invoice], " +
+				"grace ended\n",
+		},
+		{
+			name: "[Fail] When: Run refuses a nil state ; " +
+				"Should: return the error with the order ID and print nothing",
+			grace:       longGrace,
+			nilState:    true,
+			wantErrIs:   sagas.ErrInvalidState,
+			wantErrText: "run t-2: want a *sagas.RunError: sagas: invalid state: state is nil",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			saga, err := newSaga(newServices(), tt.grace, sagas.Block)
+			require.NoError(t, err)
+
+			ctx, cancel := context.WithTimeout(t.Context(), callerTimeout)
+			defer cancel()
+
+			o := order{ID: "t-2", Fault: tt.fault}
+
+			st := &o
+			if tt.nilState {
+				st = nil
+			}
+
+			var out bytes.Buffer
+
+			reportErr := report(&out, &o, saga.Run(ctx, st))
+
+			if tt.wantErrText == "" {
+				require.NoError(t, reportErr)
+			} else {
+				require.EqualError(t, reportErr, tt.wantErrText)
+			}
+
+			require.ErrorIs(t, reportErr, tt.wantErrIs)
+			assert.Equal(t, tt.wantOutput, out.String())
+		})
+	}
+}

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"io"
 	"io/fs"
 	"os"
@@ -201,6 +202,83 @@ func Test_newSaga(t *testing.T) {
 			}
 
 			assert.Equal(t, tt.wantAttempts, attempts)
+		})
+	}
+}
+
+func Test_report(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name        string
+		amount      int
+		canceled    bool
+		nilState    bool
+		wantOutput  string
+		wantErrIs   error
+		wantErrText string
+	}{
+		{
+			name:       "[Success] When: the run completes ; Should: print the completed line",
+			amount:     smallAmount,
+			wantOutput: "ord-7: completed\n",
+		},
+		{
+			name: "[Success] When: the fraud check fails the run ; " +
+				"Should: print the compensated steps and the failed step",
+			amount:     hugeAmount,
+			wantOutput: "ord-7: compensated, pending: [], compensated: [reserve], failed: fraud-check\n",
+		},
+		{
+			name: "[Fail] When: the run stops with no failed step ; " +
+				"Should: return the run error and print nothing",
+			amount:      smallAmount,
+			canceled:    true,
+			wantErrIs:   sagas.ErrCompensated,
+			wantErrText: "sagas: compensated: context canceled",
+		},
+		{
+			name:        "[Fail] When: Run refuses a nil state ; Should: return the error as is and print nothing",
+			amount:      smallAmount,
+			nilState:    true,
+			wantErrIs:   sagas.ErrInvalidState,
+			wantErrText: "sagas: invalid state: state is nil",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			saga, err := newSaga(newServices(), sagas.WithMaxConcurrency(1))
+			require.NoError(t, err)
+
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+
+			if tt.canceled {
+				cancel()
+			}
+
+			o := order{ID: "ord-7", Item: "lamp", Amount: tt.amount}
+
+			st := &o
+			if tt.nilState {
+				st = nil
+			}
+
+			var out bytes.Buffer
+
+			reportErr := report(&out, &o, saga.Run(ctx, st))
+
+			if tt.wantErrText == "" {
+				require.NoError(t, reportErr)
+			} else {
+				require.EqualError(t, reportErr, tt.wantErrText)
+			}
+
+			require.ErrorIs(t, reportErr, tt.wantErrIs)
+			assert.Equal(t, tt.wantOutput, out.String())
 		})
 	}
 }
