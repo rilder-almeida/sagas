@@ -335,6 +335,30 @@ func runOnce(t *testing.T, grace time.Duration, st *order) error {
 	return saga.Run(ctx, st)
 }
 
+func requireSameError(t *testing.T, runErr, reportErr error) {
+	t.Helper()
+
+	if runErr == nil || reportErr == nil {
+		require.True(t, runErr == nil && reportErr == nil, "want the same error, got %v and %v", runErr, reportErr)
+
+		return
+	}
+
+	require.Same(t, runErr, reportErr)
+}
+
+func requireOtherError(t *testing.T, runErr, reportErr error) {
+	t.Helper()
+
+	if runErr == nil || reportErr == nil {
+		require.False(t, runErr == nil && reportErr == nil, "want another error, got nil twice")
+
+		return
+	}
+
+	require.NotSame(t, runErr, reportErr)
+}
+
 func exactly(text string) string { return "^" + regexp.QuoteMeta(text) + "$" }
 
 func Test_report(t *testing.T) {
@@ -350,10 +374,12 @@ func Test_report(t *testing.T) {
 		wantOutput     string
 		wantErrIs      error
 		wantErrPattern string
+		wantSame       bool
 	}{
 		{
 			name:       "[Success] When: report gets no run error ; Should: print the completed line",
 			wantOutput: "t-2: completed\n",
+			wantSame:   true,
 		},
 		{
 			name:       "[Success] When: the grace period is long enough ; Should: print the line with no grace note",
@@ -391,6 +417,13 @@ func Test_report(t *testing.T) {
 			}
 
 			require.ErrorIs(t, reportErr, tt.wantErrIs)
+
+			if tt.wantSame {
+				requireSameError(t, tt.runErr, reportErr)
+			} else {
+				requireOtherError(t, tt.runErr, reportErr)
+			}
+
 			assert.Equal(t, tt.wantOutput, out.String())
 		})
 	}

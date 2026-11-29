@@ -216,6 +216,30 @@ func runOrder(ctx context.Context, t *testing.T, st *order) error {
 	return saga.Run(ctx, st)
 }
 
+func requireSameError(t *testing.T, runErr, reportErr error) {
+	t.Helper()
+
+	if runErr == nil || reportErr == nil {
+		require.True(t, runErr == nil && reportErr == nil, "want the same error, got %v and %v", runErr, reportErr)
+
+		return
+	}
+
+	require.Same(t, runErr, reportErr)
+}
+
+func requireOtherError(t *testing.T, runErr, reportErr error) {
+	t.Helper()
+
+	if runErr == nil || reportErr == nil {
+		require.False(t, runErr == nil && reportErr == nil, "want another error, got nil twice")
+
+		return
+	}
+
+	require.NotSame(t, runErr, reportErr)
+}
+
 func exactly(text string) string { return "^" + regexp.QuoteMeta(text) + "$" }
 
 func Test_report(t *testing.T) {
@@ -228,6 +252,12 @@ func Test_report(t *testing.T) {
 	stoppedErr := runOrder(canceled, t, &order{ID: "ord-7", Item: "lamp", Amount: smallAmount})
 	nilStateErr := runOrder(t.Context(), t, nil)
 
+	var failed *sagas.RunError
+
+	require.ErrorAs(t, stoppedErr, &failed, "the no-failed-step fixture must be a *sagas.RunError")
+	require.Nil(t, failed.StepOf(sagas.ErrFailed), "the no-failed-step fixture must hold no ErrFailed step")
+	require.NotErrorAs(t, nilStateErr, &failed, "the nil-state fixture must not be a *sagas.RunError")
+
 	tests := []struct {
 		name           string
 		newWriter      writerFactory
@@ -235,11 +265,13 @@ func Test_report(t *testing.T) {
 		wantOutput     string
 		wantErrIs      error
 		wantErrPattern string
+		wantSame       bool
 	}{
 		{
 			name:       "[Success] When: the run completes ; Should: print the completed line",
 			newWriter:  bufferWriter,
 			wantOutput: "ord-7: completed\n",
+			wantSame:   true,
 		},
 		{
 			name: "[Success] When: the fraud check fails the run ; " +
@@ -255,6 +287,7 @@ func Test_report(t *testing.T) {
 			runErr:         stoppedErr,
 			wantErrIs:      stoppedErr,
 			wantErrPattern: exactly(stoppedErr.Error()),
+			wantSame:       true,
 		},
 		{
 			name:           "[Fail] When: Run refuses a nil state ; Should: return the error as is and print nothing",
@@ -262,6 +295,7 @@ func Test_report(t *testing.T) {
 			runErr:         nilStateErr,
 			wantErrIs:      nilStateErr,
 			wantErrPattern: exactly(nilStateErr.Error()),
+			wantSame:       true,
 		},
 		{
 			name:           "[Fail] When: the writer fails on the failure line ; Should: return the write error",
@@ -288,6 +322,13 @@ func Test_report(t *testing.T) {
 			}
 
 			require.ErrorIs(t, reportErr, tt.wantErrIs)
+
+			if tt.wantSame {
+				requireSameError(t, tt.runErr, reportErr)
+			} else {
+				requireOtherError(t, tt.runErr, reportErr)
+			}
+
 			assert.Equal(t, tt.wantOutput, out.written())
 		})
 	}
