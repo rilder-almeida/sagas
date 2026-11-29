@@ -33,14 +33,18 @@ This file lists the notable changes of each release. The format follows [Keep a 
 
 ### Changed
 
-- `sagas.Step` is now the generic type `sagas.Step[S, R]`, for state `S` and output `R`. The action is `Execute(ctx, S) (R, error)`, or `Execute(ctx, S) error` for the output `sagas.None`, and the saga writes the output into the state. The compensation is `Compensate(ctx, S) error` or `Compensate(ctx, S) (R, error)`. The field `Retry` is now `RetryPolicy`, and the field `CompensationFailure` is now `FailurePolicy`. A step has no `Pivot` method. The pivot embeds `sagas.Pivot[S, R]` instead.
+- `sagas.Step` is now the generic type `sagas.Step[S, R]`, for state `S` and output `R`. The action is `Execute(ctx, S) (R, error)`, or `Execute(ctx, S) error` for the output `sagas.None`, and the saga writes the output into the state. The compensation is `Compensate(ctx, S) error`, or `Compensate(ctx, S) (R, error)` for an output other than `sagas.None`. The field `Retry` is now `RetryPolicy`, and the field `CompensationFailure` is now `FailurePolicy`. A step has no `Pivot` method. The pivot embeds `sagas.Pivot[S, R]` instead.
 - `New` refuses a flow in which two steps that can run at the same time produce the same output type. The error wraps `sagas.ErrInvalidStep`.
 - `Event.Version` and `sagas.EventVersion` are now strings. The version is the semantic version of the package that wrote the event, such as `v0.2.0`.
 - `sagas.WithMiddleware` can repeat, and each call appends to the list of middlewares.
 - `sagas.Slog` also logs the idempotency key of each attempt, under the key `idempotency_key`.
 - The name of each error kind, which `KindError.Name` returns and the journal stores, is now in kebab case, such as `grace-ended`. Before, it was in snake case, such as `grace_ended`.
-- A zero `AttemptTimeout` now means `sagas.DefaultAttemptTimeout`. Before, it meant no timeout. `RecoveryPolicy.AttemptTimeout` now bounds each attempt of a compensation.
-- The test suites of `sagastest` add `sagas.WithMaxConcurrency(1)` to the options of the saga. Each case runs one step or compensation at a time.
+- A zero `AttemptTimeout` now means `sagas.DefaultAttemptTimeout`. Before, it meant no timeout.
+- A compensation, and the action of a step after the pivot, retry under `Step.RecoveryPolicy`. Its zero value sets no limit on the attempts. Before, they retried under `Step.Retry`.
+- `Run` reads the execution ID from the string field of the state that has the tag `sagas:"id"`. `New` refuses a state that has an `ExecutionID() string` method, with an error that wraps `sagas.ErrInvalidState`.
+- `RunError.Steps` holds the action errors in step order, then the compensation errors in step order. Before, it held them in the order they happened.
+- A step reads only the outputs of the steps that it waits for, directly or not.
+- `sagastest.TestCompensations`, `sagastest.TestPivot` and the cases of `sagastest.CompensationCases` and `sagastest.PivotCases` build the saga with `sagas.WithMaxConcurrency(1)`. Each case runs one step or compensation at a time.
 - `sagastest.Fail`, `sagastest.Unknown` and `sagastest.Panic` panic on a nil `sagastest.FaultOption`, and on a repeated `sagastest.OnPhase` or `sagastest.OnAttempts`.
 
 ### Removed

@@ -28,7 +28,7 @@ func Sequence(items ...Flow) *Group {
 	return &Group{kind: "Sequence", items: slices.Clone(items)}
 }
 
-// Parallel runs items at the same time and ends after the last one ends.
+// Parallel lets items run at the same time, up to the concurrency limit of the saga, and ends after the last one ends.
 func Parallel(items ...Flow) *Group {
 	return &Group{kind: "Parallel", items: slices.Clone(items)}
 }

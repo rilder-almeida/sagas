@@ -14,9 +14,9 @@ const (
 	// Continue goes on with the compensations that remain.
 	Continue FailurePolicy = "continue"
 	// BlockAll makes a failed compensation of this step block every compensation that did not start. A saga with a
-	// BlockAll step begins the compensations of one level together, and the next level only after all of them end. The
-	// level of a step is 0 when no step after it, directly or not, has a Compensate, and otherwise one more than the
-	// highest level among those steps.
+	// BlockAll step lets the compensations of one level begin together, up to the concurrency limit, and begins the
+	// next level only after all of them end. The level of a step is 0 when no step after it, directly or not, has a
+	// Compensate, and otherwise one more than the highest level among those steps.
 	BlockAll FailurePolicy = "block-all"
 )
 
