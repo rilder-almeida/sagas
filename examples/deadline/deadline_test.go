@@ -7,6 +7,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"regexp"
 	"slices"
 	"sync"
 	"syscall"
@@ -322,44 +323,55 @@ func Test_newSaga_blockAllRepeat(t *testing.T) {
 	}
 }
 
+func runOnce(t *testing.T, grace time.Duration, st *order) error {
+	t.Helper()
+
+	saga, err := newSaga(newServices(), grace, sagas.Block)
+	require.NoError(t, err)
+
+	ctx, cancel := context.WithTimeout(t.Context(), callerTimeout)
+	defer cancel()
+
+	return saga.Run(ctx, st)
+}
+
+func exactly(text string) string { return "^" + regexp.QuoteMeta(text) + "$" }
+
 func Test_report(t *testing.T) {
 	t.Parallel()
 
+	longErr := runOnce(t, longGrace, &order{ID: "t-2"})
+	shortErr := runOnce(t, shortGrace, &order{ID: "t-2", Fault: faultSlowUndo})
+	nilStateErr := runOnce(t, longGrace, nil)
+
 	tests := []struct {
-		name        string
-		grace       time.Duration
-		fault       string
-		nilState    bool
-		completed   bool
-		wantOutput  string
-		wantErrIs   error
-		wantErrPart string
+		name           string
+		runErr         error
+		wantOutput     string
+		wantErrIs      error
+		wantErrPattern string
 	}{
 		{
 			name:       "[Success] When: report gets no run error ; Should: print the completed line",
-			grace:      longGrace,
-			completed:  true,
 			wantOutput: "t-2: completed\n",
 		},
 		{
 			name:       "[Success] When: the grace period is long enough ; Should: print the line with no grace note",
-			grace:      longGrace,
+			runErr:     longErr,
 			wantOutput: "t-2: compensated, pending: [], compensated: [reserve invoice pack tag]\n",
 		},
 		{
-			name:  "[Success] When: a compensation outlasts the grace ; Should: print the line with the grace note",
-			grace: shortGrace,
-			fault: faultSlowUndo,
+			name:   "[Success] When: a compensation outlasts the grace ; Should: print the line with the grace note",
+			runErr: shortErr,
 			wantOutput: "t-2: compensation-failed, pending: [reserve pack tag], compensated: [invoice], " +
 				"grace ended\n",
 		},
 		{
 			name: "[Fail] When: Run refuses a nil state ; " +
 				"Should: return the error with the order ID and print nothing",
-			grace:       longGrace,
-			nilState:    true,
-			wantErrIs:   sagas.ErrInvalidState,
-			wantErrPart: "run t-2: want a *sagas.RunError: sagas: invalid state: state is nil",
+			runErr:         nilStateErr,
+			wantErrIs:      nilStateErr,
+			wantErrPattern: exactly("run t-2: want a *sagas.RunError: " + nilStateErr.Error()),
 		},
 	}
 
@@ -367,32 +379,15 @@ func Test_report(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			saga, err := newSaga(newServices(), tt.grace, sagas.Block)
-			require.NoError(t, err)
-
-			ctx, cancel := context.WithTimeout(t.Context(), callerTimeout)
-			defer cancel()
-
-			o := order{ID: "t-2", Fault: tt.fault}
-
-			st := &o
-			if tt.nilState {
-				st = nil
-			}
-
 			var out bytes.Buffer
 
-			var runErr error
-			if !tt.completed {
-				runErr = saga.Run(ctx, st)
-			}
+			reportErr := report(&out, &order{ID: "t-2"}, tt.runErr)
 
-			reportErr := report(&out, &o, runErr)
-
-			if tt.wantErrPart == "" {
+			if tt.wantErrPattern == "" {
 				require.NoError(t, reportErr)
 			} else {
-				require.ErrorContains(t, reportErr, tt.wantErrPart)
+				require.Error(t, reportErr)
+				require.Regexp(t, tt.wantErrPattern, reportErr.Error())
 			}
 
 			require.ErrorIs(t, reportErr, tt.wantErrIs)

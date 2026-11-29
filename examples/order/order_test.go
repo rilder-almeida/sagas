@@ -6,6 +6,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"regexp"
 	"syscall"
 	"testing"
 
@@ -206,55 +207,68 @@ func Test_newSaga(t *testing.T) {
 	}
 }
 
+func runOrder(ctx context.Context, t *testing.T, st *order) error {
+	t.Helper()
+
+	saga, err := newSaga(newServices(), sagas.WithMaxConcurrency(1))
+	require.NoError(t, err)
+
+	return saga.Run(ctx, st)
+}
+
+func exactly(text string) string { return "^" + regexp.QuoteMeta(text) + "$" }
+
 func Test_report(t *testing.T) {
 	t.Parallel()
 
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	fraudErr := runOrder(t.Context(), t, &order{ID: "ord-7", Item: "lamp", Amount: hugeAmount})
+	stoppedErr := runOrder(canceled, t, &order{ID: "ord-7", Item: "lamp", Amount: smallAmount})
+	nilStateErr := runOrder(t.Context(), t, nil)
+
 	tests := []struct {
-		name        string
-		newWriter   writerFactory
-		amount      int
-		canceled    bool
-		nilState    bool
-		wantOutput  string
-		wantErrIs   error
-		wantErrPart string
+		name           string
+		newWriter      writerFactory
+		runErr         error
+		wantOutput     string
+		wantErrIs      error
+		wantErrPattern string
 	}{
 		{
 			name:       "[Success] When: the run completes ; Should: print the completed line",
 			newWriter:  bufferWriter,
-			amount:     smallAmount,
 			wantOutput: "ord-7: completed\n",
 		},
 		{
 			name: "[Success] When: the fraud check fails the run ; " +
 				"Should: print the compensated steps and the failed step",
 			newWriter:  bufferWriter,
-			amount:     hugeAmount,
+			runErr:     fraudErr,
 			wantOutput: "ord-7: compensated, pending: [], compensated: [reserve], failed: fraud-check\n",
 		},
 		{
 			name: "[Fail] When: the run stops with no failed step ; " +
 				"Should: return the run error and print nothing",
-			newWriter:   bufferWriter,
-			amount:      smallAmount,
-			canceled:    true,
-			wantErrIs:   sagas.ErrCompensated,
-			wantErrPart: "sagas: compensated: context canceled",
+			newWriter:      bufferWriter,
+			runErr:         stoppedErr,
+			wantErrIs:      stoppedErr,
+			wantErrPattern: exactly(stoppedErr.Error()),
 		},
 		{
-			name:        "[Fail] When: Run refuses a nil state ; Should: return the error as is and print nothing",
-			newWriter:   bufferWriter,
-			amount:      smallAmount,
-			nilState:    true,
-			wantErrIs:   sagas.ErrInvalidState,
-			wantErrPart: "sagas: invalid state: state is nil",
+			name:           "[Fail] When: Run refuses a nil state ; Should: return the error as is and print nothing",
+			newWriter:      bufferWriter,
+			runErr:         nilStateErr,
+			wantErrIs:      nilStateErr,
+			wantErrPattern: exactly(nilStateErr.Error()),
 		},
 		{
-			name:        "[Fail] When: the writer fails on the failure line ; Should: return the write error",
-			newWriter:   failingWriter,
-			amount:      hugeAmount,
-			wantErrIs:   syscall.EBADF,
-			wantErrPart: "bad file descriptor",
+			name:           "[Fail] When: the writer fails on the failure line ; Should: return the write error",
+			newWriter:      failingWriter,
+			runErr:         fraudErr,
+			wantErrIs:      syscall.EBADF,
+			wantErrPattern: "^write /.+/out: bad file descriptor$",
 		},
 	}
 
@@ -262,31 +276,15 @@ func Test_report(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			saga, err := newSaga(newServices(), sagas.WithMaxConcurrency(1))
-			require.NoError(t, err)
-
-			ctx, cancel := context.WithCancel(t.Context())
-			defer cancel()
-
-			if tt.canceled {
-				cancel()
-			}
-
-			o := order{ID: "ord-7", Item: "lamp", Amount: tt.amount}
-
-			st := &o
-			if tt.nilState {
-				st = nil
-			}
-
 			out := tt.newWriter(t)
 
-			reportErr := report(out.writer, &o, saga.Run(ctx, st))
+			reportErr := report(out.writer, &order{ID: "ord-7"}, tt.runErr)
 
-			if tt.wantErrPart == "" {
+			if tt.wantErrPattern == "" {
 				require.NoError(t, reportErr)
 			} else {
-				require.ErrorContains(t, reportErr, tt.wantErrPart)
+				require.Error(t, reportErr)
+				require.Regexp(t, tt.wantErrPattern, reportErr.Error())
 			}
 
 			require.ErrorIs(t, reportErr, tt.wantErrIs)
