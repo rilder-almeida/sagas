@@ -64,12 +64,10 @@ func Test_run(t *testing.T) {
 		wantErr    error
 	}{
 		{
-			name:      "[Success] When: the writer accepts all writes ; Should: print the three runs",
+			name:      "[Success] When: the writer accepts all writes ; Should: print the two runs",
 			newWriter: bufferWriter,
 			wantOutput: "ord-1: completed\n" +
-				"ord-2: compensated, pending: [], undone: [reserve]\n" +
-				"ord-3: refused: sagas: invalid step: steps \"note-1\" and \"note-2\": both produce main.note " +
-				"and may run at the same time\n",
+				"ord-2: compensated, pending: [], compensated: [reserve], failed: fraud-check\n",
 		},
 		{
 			name:      "[Fail] When: the writer fails ; Should: return the write error and write nothing",
@@ -165,7 +163,7 @@ func Test_newSaga(t *testing.T) {
 		{
 			name:         "[Fail] When: the fraud check flags the order ; Should: release the reservation, no charge",
 			amount:       fraudLimit + 1,
-			wantReport:   "ord-9: compensated, pending: [], undone: [reserve]\n",
+			wantReport:   "ord-9: compensated, pending: [], compensated: [reserve], failed: fraud-check\n",
 			wantAttempts: []string{"reserve execute", "fraud-check execute", "reserve compensate"},
 		},
 	}
@@ -177,7 +175,7 @@ func Test_newSaga(t *testing.T) {
 			svc := newServices()
 			rec := sagastest.NewRecorder()
 
-			saga, err := svc.build(nil, rec)
+			saga, err := newSaga(svc, sagas.WithMaxConcurrency(1), sagas.WithMiddleware(rec))
 			require.NoError(t, err)
 
 			o := order{ID: "ord-9", Item: "lamp", Amount: tt.amount}
@@ -185,7 +183,7 @@ func Test_newSaga(t *testing.T) {
 
 			var out bytes.Buffer
 
-			require.NoError(t, report(&out, &o, svc.undone.take(), runErr))
+			require.NoError(t, report(&out, &o, runErr))
 			assert.Equal(t, tt.wantReport, out.String())
 
 			key := sagas.CallInfo{Saga: "order", Execution: o.ID, Step: "reserve"}.IdempotencyKey()

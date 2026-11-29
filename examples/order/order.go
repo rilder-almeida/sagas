@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"slices"
 	"sync"
 
 	"github.com/rilder-almeida/sagas"
@@ -66,7 +65,6 @@ func (s *store) removeIfPresent(ctx context.Context, key string) error {
 // --8<-- [start:state]
 
 type (
-	note          string
 	risk          string
 	reservationID string
 	chargeID      string
@@ -77,7 +75,6 @@ type order struct {
 	ID            string `sagas:"id"`
 	Item          string
 	Amount        int
-	Note          note
 	Risk          risk
 	ReservationID reservationID
 	ChargeID      chargeID
@@ -86,84 +83,12 @@ type order struct {
 
 // --8<-- [end:state]
 
-type commitGate struct {
-	*sagas.MemoryJournal
-
-	once sync.Once
-	open chan struct{}
-}
-
-func newCommitGate() *commitGate {
-	return &commitGate{MemoryJournal: sagas.NewMemoryJournal(), open: make(chan struct{})}
-}
-
-func (g *commitGate) Append(ctx context.Context, e *sagas.Event) error {
-	if err := g.MemoryJournal.Append(ctx, e); err != nil {
-		return err
-	}
-
-	if e.Kind == sagas.EventStepSucceeded && e.Step == "reserve" {
-		g.once.Do(func() { close(g.open) })
-	}
-
-	return nil
-}
-
-func (g *commitGate) Wrap(ctx context.Context, info sagas.CallInfo, call sagas.Call) error {
-	if info.Step == "fraud-check" && info.Phase == sagas.PhaseExecute {
-		select {
-		case <-g.open:
-		case <-ctx.Done():
-			return ctx.Err()
-		}
-	}
-
-	return call(ctx)
-}
-
-// --8<-- [start:undone]
-
-type undone struct {
-	mu    sync.Mutex
-	names []string
-}
-
-func (u *undone) add(name string) {
-	u.mu.Lock()
-	defer u.mu.Unlock()
-
-	u.names = append(u.names, name)
-}
-
-func (u *undone) release(ctx context.Context, s *store, name string) error {
-	if err := s.removeIfPresent(ctx, sagas.IdempotencyKey(ctx)); err != nil {
-		return err
-	}
-
-	u.add(name)
-
-	return nil
-}
-
-func (u *undone) take() []string {
-	u.mu.Lock()
-	defer u.mu.Unlock()
-
-	names := u.names
-	u.names = nil
-
-	return names
-}
-
-// --8<-- [end:undone]
-
 // --8<-- [start:parallel]
 
 type reserve struct {
 	sagas.Step[order, reservationID]
 
 	warehouse *store
-	undone    *undone
 }
 
 func (r *reserve) Execute(ctx context.Context, _ order) (reservationID, error) {
@@ -173,7 +98,7 @@ func (r *reserve) Execute(ctx context.Context, _ order) (reservationID, error) {
 }
 
 func (r *reserve) Compensate(ctx context.Context, _ order) error {
-	return r.undone.release(ctx, r.warehouse, "reserve")
+	return r.warehouse.removeIfPresent(ctx, sagas.IdempotencyKey(ctx))
 }
 
 const fraudLimit = 1000
@@ -189,14 +114,6 @@ func (*fraudCheck) Execute(_ context.Context, o order) (risk, error) {
 
 	return "low", nil
 }
-
-type annotation struct {
-	sagas.Step[order, note]
-
-	text note
-}
-
-func (a *annotation) Execute(ctx context.Context, _ order) (note, error) { return a.text, ctx.Err() }
 
 // --8<-- [end:parallel]
 
@@ -228,12 +145,12 @@ func (s *ship) Execute(ctx context.Context, _ order) (shipmentID, error) {
 
 // --8<-- [end:steps]
 
+// --8<-- [start:saga]
+
 type services struct {
 	warehouse *store
 	payments  *store
 	carrier   *store
-	undone    *undone
-	gate      *commitGate
 }
 
 func newServices() *services {
@@ -241,28 +158,12 @@ func newServices() *services {
 		warehouse: newStore("SKU"),
 		payments:  newStore("PAY"),
 		carrier:   newStore("SHP"),
-		undone:    &undone{},
-		gate:      newCommitGate(),
 	}
 }
 
-func (s *services) build(notes []note, mw ...sagas.Middleware) (*sagas.Saga[order], error) {
-	return newSaga(s, notes,
-		sagas.WithJournal(s.gate), sagas.WithMiddleware(slices.Concat([]sagas.Middleware{s.gate}, mw)...))
-}
-
-// --8<-- [start:saga]
-
-func newSaga(s *services, notes []note, opts ...sagas.Option) (*sagas.Saga[order], error) {
-	annotations := make([]sagas.Flow, 0, len(notes))
-	for i, text := range notes {
-		annotations = append(annotations, &annotation{Name: fmt.Sprintf("note-%d", i+1), text: text})
-	}
-
-	checks := []sagas.Flow{&reserve{warehouse: s.warehouse, undone: s.undone}, &fraudCheck{}}
-
+func newSaga(s *services, opts ...sagas.Option) (*sagas.Saga[order], error) {
 	return sagas.New[order]("order", sagas.Sequence(
-		sagas.Parallel(slices.Concat(checks, annotations)...),
+		sagas.Parallel(&reserve{warehouse: s.warehouse}, &fraudCheck{}),
 		&charge{payments: s.payments},
 		&ship{carrier: s.carrier},
 	), opts...)
@@ -280,28 +181,24 @@ const (
 func run(w io.Writer) error {
 	orders := []struct {
 		order order
-		notes []note
+		opts  []sagas.Option
 	}{
 		{order: order{ID: "ord-1", Item: "lamp", Amount: smallAmount}},
-		{order: order{ID: "ord-2", Item: "lamp", Amount: hugeAmount}},
-		{order: order{ID: "ord-3", Item: "lamp", Amount: smallAmount}, notes: []note{"stock held", "screened"}},
+		{
+			order: order{ID: "ord-2", Item: "lamp", Amount: hugeAmount},
+			opts:  []sagas.Option{sagas.WithMaxConcurrency(1)},
+		},
 	}
 
 	for i := range orders {
-		svc := newServices()
-
-		saga, err := svc.build(orders[i].notes)
+		saga, err := newSaga(newServices(), orders[i].opts...)
 		if err != nil {
-			if _, writeErr := fmt.Fprintf(w, "%s: refused: %v\n", orders[i].order.ID, err); writeErr != nil {
-				return writeErr
-			}
-
-			continue
+			return err
 		}
 
 		runErr := saga.Run(context.Background(), &orders[i].order)
 
-		if reportErr := report(w, &orders[i].order, svc.undone.take(), runErr); reportErr != nil {
+		if reportErr := report(w, &orders[i].order, runErr); reportErr != nil {
 			return reportErr
 		}
 	}
@@ -309,21 +206,28 @@ func run(w io.Writer) error {
 	return nil
 }
 
-func report(w io.Writer, o *order, ran []string, runErr error) error {
+func report(w io.Writer, o *order, runErr error) error {
 	var failed *sagas.RunError
 
-	switch {
-	case runErr == nil:
+	if runErr == nil {
 		_, err := fmt.Fprintf(w, "%s: completed\n", o.ID)
 
 		return err
-	case errors.As(runErr, &failed):
-		_, err := fmt.Fprintf(w, "%s: %s, pending: %v, undone: %v\n", o.ID, failed.Kind.Name(), failed.Pending, ran)
+	}
 
-		return err
-	default:
+	if !errors.As(runErr, &failed) {
 		return runErr
 	}
+
+	step := failed.StepOf(sagas.ErrFailed)
+	if step == nil {
+		return runErr
+	}
+
+	_, err := fmt.Fprintf(w, "%s: %s, pending: %v, compensated: %v, failed: %s\n",
+		o.ID, failed.Kind.Name(), failed.Pending, failed.Compensated, step.Step)
+
+	return err
 }
 
 // --8<-- [end:run]
