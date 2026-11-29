@@ -3253,6 +3253,13 @@ func peakOf(calls []string) int {
 	return peak
 }
 
+const (
+	startA = "start:a"
+	startB = "start:b"
+	startC = "start:c"
+	startD = "start:d"
+)
+
 func timedParallel(names ...string) func(rec *recorder) Flow {
 	return func(rec *recorder) Flow {
 		flows := make([]Flow, 0, len(names))
@@ -3267,7 +3274,7 @@ func timedParallel(names ...string) func(rec *recorder) Flow {
 func Test_Saga_Run_maxConcurrency(t *testing.T) {
 	t.Parallel()
 
-	oneAtATime := [][2]string{{"end:a", "start:b"}, {"end:b", "start:c"}}
+	oneAtATime := [][2]string{{"end:a", startB}, {"end:b", startC}}
 
 	tests := []struct {
 		name      string
@@ -3287,10 +3294,13 @@ func Test_Saga_Run_maxConcurrency(t *testing.T) {
 		},
 		{
 			name: "[Success] When: four parallel steps run with the limit 2 ; " +
-				"Should: never run more than two at once",
+				"Should: never run more than two at once and begin them in graph order",
 			steps:    timedParallel("a", "b", "c", "d"),
 			opts:     []Option{WithMaxConcurrency(2)},
 			wantPeak: 2,
+			wantOrder: [][2]string{
+				{startA, startC}, {startB, startC}, {startA, startD}, {startB, startD},
+			},
 		},
 		{
 			name: "[Fail] When: a step after three parallel steps fails with the limit 1 ; " +
@@ -3342,7 +3352,7 @@ func Test_Saga_Run_maxConcurrency(t *testing.T) {
 			},
 			opts:      []Option{WithMaxConcurrency(1)},
 			wantPeak:  1,
-			wantOrder: [][2]string{{"if:a", "start:a"}, {"end:a", "start:b"}},
+			wantOrder: [][2]string{{"if:a", startA}, {"end:a", startB}},
 		},
 	}
 
