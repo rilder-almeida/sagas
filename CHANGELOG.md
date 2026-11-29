@@ -6,6 +6,22 @@ This file lists the notable changes of each release. The format follows [Keep a 
 
 ### Added
 
+- `sagas.Pivot[S, R]` declares the pivot. A pivot is a type that embeds it and has an `Execute` method.
+- `sagas.None` is the output type of a step that produces nothing.
+- `sagas.FailurePolicy` sets the answer of a saga to a failed compensation of a step. `sagas.Block` is the default and blocks every compensation that waits on the failed one. `sagas.Continue` goes on with the compensations that remain. `sagas.BlockAll` blocks every compensation that did not start.
+- `sagas.RecoveryPolicy`, in the field `Step.RecoveryPolicy`, sets how a step retries its compensation and its action after the pivot. Its zero value retries without a limit.
+- `sagas.UnlimitedAttempts` is the `Attempts` value that sets no limit on the attempts of a call.
+- `sagas.DefaultAttemptTimeout` bounds each attempt of a call whose `AttemptTimeout` is zero.
+- `StepReport.RetryPolicy`, `StepReport.RecoveryPolicy` and `StepReport.FailurePolicy` report the policies of a step.
+- `RunError.Compensated` lists each step whose compensation succeeded. `RunError.StepOf` returns the first step error of a kind. If no step error has that kind, it returns nil.
+- `Event.Attempts` counts the attempts of a call. `Event.Values` holds each state field on saga-started and the output of a success, each one as a `sagas.FieldValue`.
+- `sagas.EventSagaSuspended` ends a run that neither completed nor was compensated. That run waits for a person to repair it.
+- `sagas.CheckEvent` reports an invalid event with an error that wraps `sagas.ErrInvalidEvent`. `sagas.SameEvent` reports whether an event is an equal resend of a stored one.
+- `sagas.Observer` gets each event after the journal recorded it, apart from the run. `sagas.WithObserver` adds observers to a saga. `sagas.EventQueue` carries the events to the observers, and `sagas.WithEventQueue` sets the queue of a saga.
+- `sagas.MemoryEventQueue` is an `EventQueue` in memory, made with `sagas.NewMemoryEventQueue`. It holds `sagas.DefaultEventQueueSize` events, unless `sagas.WithQueueSize`, a `sagas.QueueOption`, sets another size.
+- `sagas.SecretStore` keeps the value of each state field tagged `sagas:"secret"` apart from the journal, under a `sagas.SecretKey`. `sagas.WithSecretStore` sets the store of a saga. `sagas.MemorySecretStore`, made with `sagas.NewMemorySecretStore`, keeps the values in memory. If the store holds no value for a key, `Get` returns an error that wraps `sagas.ErrNoSecret`.
+- `sagas.WithMaxConcurrency(n)` sets the most steps or compensations of one run that run at the same time. Only the limit 1 gives the same result on every run. The option can repeat, and the smallest limit holds.
+- The example programs `examples/deadline`, `examples/filejournal`, `examples/flaky-payments`, `examples/observability`, `examples/operator`, `examples/order`, `examples/quickstart` and `examples/signup-referral`.
 - `sagastest.Attempt` is one recorded call. It holds the `sagas.CallInfo` of the call and the error that the call returned.
 - `sagastest.Recorder.Wrap` makes `*sagastest.Recorder` a middleware value. `sagastest.Recorder.Attempts` returns a copy of the recorded attempts, in the order the calls returned.
 - `sagastest.Services` is the test type that holds the fakes of one case. Its method `Flow() *sagas.Group` gives the flow, and its method `Check` checks the fakes and the final state.
@@ -17,10 +33,24 @@ This file lists the notable changes of each release. The format follows [Keep a 
 
 ### Changed
 
+- `sagas.Step` is now the generic type `sagas.Step[S, R]`, for state `S` and output `R`. The action is `Execute(ctx, S) (R, error)`, or `Execute(ctx, S) error` for the output `sagas.None`, and the saga writes the output into the state. The compensation is `Compensate(ctx, S) error` or `Compensate(ctx, S) (R, error)`. The field `Retry` is now `RetryPolicy`, and the field `CompensationFailure` is now `FailurePolicy`. A step has no `Pivot` method. The pivot embeds `sagas.Pivot[S, R]` instead.
+- `New` refuses a flow in which two steps that can run at the same time produce the same output type. The error wraps `sagas.ErrInvalidStep`.
+- `Event.Version` and `sagas.EventVersion` are now strings. The version is the semantic version of the package that wrote the event, such as `v0.2.0`.
+- `sagas.WithMiddleware` can repeat, and each call appends to the list of middlewares.
+- `sagas.Slog` also logs the idempotency key of each attempt, under the key `idempotency_key`.
+- The name of each error kind, which `KindError.Name` returns and the journal stores, is now in kebab case, such as `grace-ended`. Before, it was in snake case, such as `grace_ended`.
+- A zero `AttemptTimeout` now means `sagas.DefaultAttemptTimeout`. Before, it meant no timeout. `RecoveryPolicy.AttemptTimeout` now bounds each attempt of a compensation.
+- The test suites of `sagastest` add `sagas.WithMaxConcurrency(1)` to the options of the saga. Each case runs one step or compensation at a time.
 - `sagastest.Fail`, `sagastest.Unknown` and `sagastest.Panic` panic on a nil `sagastest.FaultOption`, and on a repeated `sagastest.OnPhase` or `sagastest.OnAttempts`.
 
 ### Removed
 
+- `sagas.CompensationFailurePolicy`, `sagas.CompensationBlock` and `sagas.CompensationContinue`. Use `sagas.FailurePolicy`, `sagas.Block` and `sagas.Continue`.
+- `sagas.CompensationHalt` and `sagas.EventCompensationHalted`. Use `sagas.BlockAll`. A run that stops for repair ends with `sagas.EventSagaSuspended`.
+- `sagas.ErrConflict`. `New` refuses a flow in which a conflict can occur, so a run cannot meet one.
+- `Event.Attempt` and `Event.Changed`. Use `Event.Attempts` and `Event.Values`.
+- `StepReport.Retry` and `StepReport.CompensationFailure`. Use `StepReport.RetryPolicy` and `StepReport.FailurePolicy`.
+- `StepReport.Execute`. Every step has an `Execute` method, and `StepReport.Pivot` tells the pivot from the other steps.
 - `sagastest.Call`, `sagastest.Recorder.Middleware` and `sagastest.Recorder.Calls`. Use `sagastest.Attempt`, `sagastest.Recorder.Wrap` and `sagastest.Recorder.Attempts`.
 - `sagastest.Setup` and the old `sagastest.Case` struct, which held one saga under test. Use a type that implements `sagastest.Services`. To give the saga options, add a method `Options() []sagas.Option` to that type.
 - `sagastest.Compensations`, `sagastest.Pivot` and `sagastest.Journal`. Use `sagastest.TestCompensations`, `sagastest.TestPivot` and `sagastest.TestJournal`.
