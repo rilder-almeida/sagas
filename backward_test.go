@@ -319,7 +319,7 @@ func serialUndoRow() runRow {
 				Parallel(rec.undoable("a"), rec.undoable("b"), rec.undoable("c")), once("x", alwaysFails),
 			)
 		},
-		serial:       true,
+		limit:        1,
 		wantStatus:   StatusCompensated,
 		wantKind:     ErrCompensated,
 		wantKinds:    map[string]*KindError{"x": ErrFailed},
@@ -1690,7 +1690,7 @@ func serialLevelRow() runRow {
 				failingUndo("x", BlockAll, alwaysFails), Sequence(rec.undoable("w"), rec.undoable("z")),
 			), once("c", alwaysFails))
 		},
-		serial:       true,
+		limit:        1,
 		wantStatus:   StatusCompensationFailed,
 		wantKind:     ErrCompensationFailed,
 		wantKinds:    map[string]*KindError{comp("x"): ErrFailed, "c": ErrFailed},

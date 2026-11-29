@@ -2,13 +2,66 @@ package sagastest
 
 import (
 	"context"
+	"slices"
+	"sync"
 	"testing"
 	"testing/synctest"
+	"time"
 
 	"github.com/rilder-almeida/sagas"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+const (
+	startA = "start a"
+	endA   = "end a"
+	startB = "start b"
+	endB   = "end b"
+	startC = "start c"
+	endC   = "end c"
+)
+
+type trace struct {
+	mu    sync.Mutex
+	marks []string
+}
+
+func (t *trace) add(mark string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	t.marks = append(t.marks, mark)
+}
+
+func (t *trace) snapshot() []string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	return slices.Clone(t.marks)
+}
+
+type traceStep struct {
+	sagas.Step[probeState, sagas.None]
+
+	trace *trace
+}
+
+func (s *traceStep) Execute(context.Context, probeState) error {
+	s.trace.add("start " + s.Name)
+	time.Sleep(time.Millisecond)
+	s.trace.add("end " + s.Name)
+
+	return nil
+}
+
+func (s *traceStep) Compensate(context.Context, probeState) error {
+	s.trace.add("undo start " + s.Name)
+	time.Sleep(time.Millisecond)
+	s.trace.add("undo end " + s.Name)
+
+	return nil
+}
 
 func Test_planOf(t *testing.T) {
 	t.Parallel()
@@ -259,6 +312,16 @@ func Test_runCase(t *testing.T) {
 			},
 			want:    []string{startA, endA, startB, endB},
 			wantOwn: []string{"a", "b"},
+		},
+		{
+			name: "[Success] When: Options returns WithMaxConcurrency of 3 and three parallel steps ; " +
+				"Should: run them one at a time in graph order",
+			steps: []string{"a", "b", "c"},
+			services: func(base traceServices, _ *Recorder, _ sagas.Journal) Services[probeState] {
+				return &optionsServices{traceServices: base, opts: []sagas.Option{sagas.WithMaxConcurrency(3)}}
+			},
+			want:    []string{startA, endA, startB, endB, startC, endC},
+			wantOwn: []string{},
 		},
 	}
 

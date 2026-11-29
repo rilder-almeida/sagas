@@ -18,7 +18,6 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/rilder-almeida/sagas/internal/serial"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -866,7 +865,8 @@ type runRow struct {
 	script             map[int]error
 	runs               int
 	concurrent         bool
-	serial             bool
+	limit              int
+	wantPeak           int
 	wantStatus         Status
 	wantKind           *KindError
 	wantErrs           []error
@@ -909,7 +909,7 @@ func Test_Saga_Run(t *testing.T) {
 
 	for _, tt := range slices.Concat(
 		forwardRows(), pivotRows(), stopRows(), errorRows(), backwardRows(), runRows(), resendRows(), recoveryRows(),
-		deadlineRows(),
+		deadlineRows(), limitRows(),
 	) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -918,7 +918,12 @@ func Test_Saga_Run(t *testing.T) {
 				rec := &recorder{}
 				journal := newScriptJournal(tt.script)
 
-				s, err := New[tripState]("trip", tt.steps(rec), append(slices.Clone(tt.opts), WithJournal(journal))...)
+				opts := append(slices.Clone(tt.opts), WithJournal(journal))
+				if tt.limit > 0 {
+					opts = append(opts, WithMaxConcurrency(tt.limit))
+				}
+
+				s, err := New[tripState]("trip", tt.steps(rec), opts...)
 				require.NoError(t, err)
 
 				runs := execute(s, &tt)
@@ -930,6 +935,7 @@ func Test_Saga_Run(t *testing.T) {
 				}
 
 				assertOrder(t, rec.snapshot(), tt.wantOrder)
+				assert.Equal(t, tt.wantPeak, peakOf(rec.snapshot()))
 			})
 		})
 	}
@@ -1061,10 +1067,6 @@ func execute(s *Saga[tripState], tt *runRow) []ran {
 				cancel(tt.cancelCause)
 			default:
 				time.AfterFunc(tt.cancelAfter, func() { cancel(tt.cancelCause) })
-			}
-
-			if tt.serial {
-				ctx = serial.With(ctx)
 			}
 
 			out[i].state = tt.initial
@@ -3219,5 +3221,183 @@ func cancelInstantRow() runRow {
 		wantTrail: seq(
 			opened, startOf("b"), doneOf("b"), startOf("c"), lostOf("c"), compStartOf("b"),
 		),
+	}
+}
+
+func (r *recorder) span(name string) func(context.Context, tripState) error {
+	return func(context.Context, tripState) error {
+		r.add("start:" + name)
+		time.Sleep(pause)
+		r.add("end:" + name)
+
+		return nil
+	}
+}
+
+func (r *recorder) timed(name string) *undoStep {
+	return undoOnce(name, r.span(name), r.span("undo:"+name))
+}
+
+func peakOf(calls []string) int {
+	running, peak := 0, 0
+
+	for _, c := range calls {
+		switch {
+		case strings.HasPrefix(c, "start:"):
+			running++
+			peak = max(peak, running)
+		case strings.HasPrefix(c, "end:"):
+			running--
+		default:
+		}
+	}
+
+	return peak
+}
+
+func limitRows() []runRow {
+	return []runRow{
+		limitOneRow(),
+		limitTwoRow(),
+		limitOneUndoRow(),
+		limitTwoLevelRow(),
+		limitRepeatRow("[Success] When: the limit repeats with 5 then 1 ; Should: run one step at a time", 5, 1),
+		limitRepeatRow("[Success] When: the limit repeats with 1 then 5 ; Should: run one step at a time", 1, 5),
+		limitPredicateRow(),
+	}
+}
+
+func limitOneRow() runRow {
+	return runRow{
+		name: "[Success] When: three parallel steps run with the limit 1 ; " +
+			"Should: run them one at a time in graph order",
+		steps: func(rec *recorder) Flow {
+			return Parallel(rec.timed("a"), rec.timed("b"), rec.timed("c"))
+		},
+		limit:      1,
+		wantPeak:   1,
+		wantStatus: StatusCompleted,
+		wantSteps:  map[string]stepStatus{"a": stepSucceeded, "b": stepSucceeded, "c": stepSucceeded},
+		wantOrder:  [][2]string{{"end:a", "start:b"}, {"end:b", "start:c"}},
+		wantTrail: seq(
+			opened, startOf("a"), doneOf("a"), startOf("b"), doneOf("b"), startOf("c"), doneOf("c"), closed,
+		),
+	}
+}
+
+func limitRepeatRow(name string, first, second int) runRow {
+	row := limitOneRow()
+	row.name, row.limit, row.opts = name, 0, []Option{WithMaxConcurrency(first), WithMaxConcurrency(second)}
+
+	return row
+}
+
+func limitTwoRow() runRow {
+	return runRow{
+		name: "[Success] When: four parallel steps run with the limit 2 ; Should: never run more than two at once",
+		steps: func(rec *recorder) Flow {
+			return Parallel(rec.timed("a"), rec.timed("b"), rec.timed("c"), rec.timed("d"))
+		},
+		limit:      2,
+		wantPeak:   2,
+		wantStatus: StatusCompleted,
+		wantSteps: map[string]stepStatus{
+			"a": stepSucceeded, "b": stepSucceeded, "c": stepSucceeded, "d": stepSucceeded,
+		},
+		wantTrail: slices.Concat(
+			seq(opened),
+			together(startOf("a"), startOf("b")),
+			together(doneOf("a"), doneOf("b"), startOf("c"), startOf("d")),
+			together(doneOf("c"), doneOf("d")),
+			seq(closed),
+		),
+	}
+}
+
+func limitOneUndoRow() runRow {
+	return runRow{
+		name: "[Fail] When: a step after three parallel steps fails with the limit 1 ; " +
+			"Should: run the compensations one at a time in reverse graph order",
+		wantCompensated: []string{"a", "b", "c"},
+		steps: func(rec *recorder) Flow {
+			return Sequence(Parallel(rec.timed("a"), rec.timed("b"), rec.timed("c")), once("x", alwaysFails))
+		},
+		limit:        1,
+		wantPeak:     1,
+		wantStatus:   StatusCompensated,
+		wantKind:     ErrCompensated,
+		wantKinds:    map[string]*KindError{"x": ErrFailed},
+		wantFailed:   []string{"x"},
+		wantErrText:  map[string]string{"x": errAlwaysFails.Error()},
+		wantAttempts: map[string]int{"x": 1},
+		wantErrs:     []error{errAlwaysFails},
+		wantSteps: map[string]stepStatus{
+			"a": stepCompensated, "b": stepCompensated, "c": stepCompensated, "x": stepFailed,
+		},
+		wantOrder: [][2]string{{"end:undo:c", "start:undo:b"}, {"end:undo:b", "start:undo:a"}},
+		wantTrail: seq(
+			opened, startOf("a"), doneOf("a"), startOf("b"), doneOf("b"), startOf("c"), doneOf("c"),
+			startOf("x"), failedOf("x"), compStartOf("c"), undoneOf("c"), compStartOf("b"), undoneOf("b"),
+			compStartOf("a"), undoneOf("a"), closed,
+		),
+	}
+}
+
+func limitTwoLevelRow() runRow {
+	return runRow{
+		name: "[Fail] When: a BlockAll level of three compensations runs with the limit 2 ; " +
+			"Should: begin at most two and wait for the level",
+		wantCompensated: []string{"w", "v", "x", "y"},
+		steps: func(rec *recorder) Flow {
+			x := rec.timed("x")
+			x.FailurePolicy = BlockAll
+
+			return Sequence(
+				Parallel(Sequence(rec.timed("w"), rec.timed("v")), x, rec.timed("y")), once("c", alwaysFails),
+			)
+		},
+		limit:        2,
+		wantPeak:     2,
+		wantStatus:   StatusCompensated,
+		wantKind:     ErrCompensated,
+		wantKinds:    map[string]*KindError{"c": ErrFailed},
+		wantFailed:   []string{"c"},
+		wantErrText:  map[string]string{"c": errAlwaysFails.Error()},
+		wantAttempts: map[string]int{"c": 1},
+		wantErrs:     []error{errAlwaysFails},
+		wantSteps: map[string]stepStatus{
+			"w": stepCompensated, "v": stepCompensated, "x": stepCompensated, "y": stepCompensated,
+			"c": stepFailed,
+		},
+		wantOrder: [][2]string{
+			{"end:undo:v", "start:undo:w"}, {"end:undo:x", "start:undo:w"}, {"end:undo:y", "start:undo:w"},
+		},
+		wantTrail: slices.Concat(
+			seq(opened),
+			together(
+				startOf("w"), doneOf("w"), startOf("v"), doneOf("v"),
+				startOf("x"), doneOf("x"), startOf("y"), doneOf("y"),
+			),
+			seq(startOf("c"), failedOf("c")),
+			together(
+				compStartOf("v"), undoneOf("v"), compStartOf("x"), undoneOf("x"), compStartOf("y"), undoneOf("y"),
+			),
+			seq(compStartOf("w"), undoneOf("w"), closed),
+		),
+	}
+}
+
+func limitPredicateRow() runRow {
+	return runRow{
+		name: "[Success] When: a predicate step runs with the limit 1 ; Should: keep the graph order",
+		steps: func(rec *recorder) Flow {
+			return Parallel(gated("a", rec.span("a"), rec.lateYes("a")), rec.timed("b"))
+		},
+		limit:      1,
+		wantPeak:   1,
+		wantStatus: StatusCompleted,
+		wantSteps:  map[string]stepStatus{"a": stepSucceeded, "b": stepSucceeded},
+		wantOrder:  [][2]string{{"if:a", "start:a"}, {"end:a", "start:b"}},
+		wantTrail:  seq(opened, startOf("a"), doneOf("a"), startOf("b"), doneOf("b"), closed),
 	}
 }

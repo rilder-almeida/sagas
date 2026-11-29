@@ -10,8 +10,6 @@ import (
 	"reflect"
 	"slices"
 	"time"
-
-	"github.com/rilder-almeida/sagas/internal/serial"
 )
 
 // ErrInvalidRun is returned by Run for an execution ID that breaks a rule of the run input.
@@ -91,7 +89,7 @@ type runner[S any] struct {
 	undone      []stepStatus
 	compErrs    []*Error
 	failed      bool
-	serial      bool
+	limit       int
 	bound       *graceBound
 }
 
@@ -263,7 +261,7 @@ func (s *Saga[S]) Run(ctx context.Context, st *S) error {
 	r := &runner[S]{
 		saga: s, execution: start.execution, writer: newID(), journal: journal, secrets: secrets,
 		store: committed, runs: make([]stepRun, len(s.steps)), undone: make([]stepStatus, len(s.steps)),
-		compErrs: make([]*Error, len(s.steps)), serial: serial.On(ctx),
+		compErrs: make([]*Error, len(s.steps)), limit: s.limit,
 	}
 
 	grace, bound, release := graceContext(ctx, s.recovery)

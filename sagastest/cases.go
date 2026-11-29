@@ -73,16 +73,16 @@ func runCase[S any, W Services[S]](
 		opts = slices.Clip(o.Options())
 	}
 
-	kit := sagas.WithMiddleware(append([]sagas.Middleware{rec}, faults...)...)
+	recording := sagas.WithMiddleware(append([]sagas.Middleware{rec}, faults...)...)
 
-	saga, err := sagas.New[S](name, services.Flow(), append(opts, kit)...)
+	saga, err := sagas.New[S](name, services.Flow(), append(opts, recording, sagas.WithMaxConcurrency(1))...)
 	if err != nil {
 		return nil, err
 	}
 
 	final := state
 
-	return &final, saga.Run(WithoutConcurrency(ctx), &final)
+	return &final, saga.Run(ctx, &final)
 }
 
 func kitFailure(sentinel error, subject, what string, cause error) error {

@@ -179,7 +179,7 @@ func serialVerdictRow() runRow {
 		steps: func(rec *recorder) Flow {
 			return Parallel(rec.stepIf("a", rec.lateYes("a")), rec.step("b"))
 		},
-		serial:     true,
+		limit:      1,
 		wantStatus: StatusCompleted,
 		wantSteps:  map[string]stepStatus{"a": stepSucceeded, "b": stepSucceeded},
 		wantOrder:  [][2]string{{"if:a", "a"}, {"a", "b"}},
@@ -202,7 +202,7 @@ func serialCallerEndRow() runRow {
 
 			return Parallel(slow, rec.undoable("b"))
 		},
-		serial:      true,
+		limit:       1,
 		cancelAfter: pause / 2,
 		cancelCause: errStop,
 		wantStatus:  StatusCompensated,

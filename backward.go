@@ -121,7 +121,7 @@ func (r *runner[S]) unwind(grace context.Context, b *rollback[S]) {
 				continue
 			}
 
-			if r.serial && b.running > 0 {
+			if r.limit > 0 && b.running >= r.limit {
 				return
 			}
 

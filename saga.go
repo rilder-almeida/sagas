@@ -39,6 +39,7 @@ type definition struct {
 	observers  []Observer
 	queue      EventQueue
 	recovery   time.Duration
+	limits     []int
 	given      map[string]int
 }
 
@@ -56,6 +57,7 @@ type Saga[S any] struct {
 	outputField []int
 	pivot       int
 	idField     int
+	limit       int
 	blockAll    bool
 }
 
@@ -106,6 +108,10 @@ func build[S any](name string, d *definition, in *inspection[S]) *Saga[S] {
 	}
 	if s.recovery == 0 {
 		s.recovery = DefaultRecoveryTimeout
+	}
+
+	if len(d.limits) > 0 {
+		s.limit = slices.Min(d.limits)
 	}
 
 	s.subscribe(d)
@@ -182,7 +188,28 @@ func attemptTimeout(d time.Duration) time.Duration {
 }
 
 func checkSaga(name string, d *definition, nilOptions int) []error {
-	rules := checkName(name)
+	rules := append(checkName(name), nilRules(d)...)
+
+	if d.recovery < 0 {
+		rules = append(rules, "WithRecoveryTimeout is negative")
+	}
+
+	if len(d.limits) > 0 && slices.Min(d.limits) < 1 {
+		rules = append(rules, "WithMaxConcurrency is below 1")
+	}
+
+	rules = append(rules, checkRepeats(d.given, nilOptions)...)
+
+	errs := make([]error, 0, len(rules))
+	for _, rule := range rules {
+		errs = append(errs, fmt.Errorf("%w: saga %q: %s", ErrInvalidStep, name, rule))
+	}
+
+	return errs
+}
+
+func nilRules(d *definition) []string {
+	var rules []string
 
 	if d.given[keyWithJournal] > 0 && isNilValue(d.journal) {
 		rules = append(rules, "WithJournal journal is nil")
@@ -190,10 +217,6 @@ func checkSaga(name string, d *definition, nilOptions int) []error {
 
 	if d.given[keyWithSecretStore] > 0 && isNilValue(d.secrets) {
 		rules = append(rules, "WithSecretStore secret store is nil")
-	}
-
-	if d.recovery < 0 {
-		rules = append(rules, "WithRecoveryTimeout is negative")
 	}
 
 	if d.given[keyWithEventQueue] > 0 && isNilValue(d.queue) {
@@ -208,14 +231,7 @@ func checkSaga(name string, d *definition, nilOptions int) []error {
 		rules = append(rules, "nil Observer in WithObserver")
 	}
 
-	rules = append(rules, checkRepeats(d.given, nilOptions)...)
-
-	errs := make([]error, 0, len(rules))
-	for _, rule := range rules {
-		errs = append(errs, fmt.Errorf("%w: saga %q: %s", ErrInvalidStep, name, rule))
-	}
-
-	return errs
+	return rules
 }
 
 func checkRepeats(given map[string]int, nilOptions int) []string {
@@ -286,6 +302,15 @@ func WithRecoveryTimeout(period time.Duration) Option {
 	return func(d *definition) {
 		d.recovery = period
 		d.given[keyWithRecoveryTimeout]++
+	}
+}
+
+// WithMaxConcurrency sets n, the largest number of steps or compensations of one run that run at the same time. Only
+// the limit 1 gives the same result on every run. The option can repeat, and the smallest limit holds. New refuses a
+// limit below 1.
+func WithMaxConcurrency(n int) Option {
+	return func(d *definition) {
+		d.limits = append(d.limits, n)
 	}
 }
 

@@ -740,6 +740,59 @@ func Test_WithRecoveryTimeout(t *testing.T) {
 	}
 }
 
+func Test_WithMaxConcurrency(t *testing.T) {
+	t.Parallel()
+
+	const belowOne = "WithMaxConcurrency is below 1"
+
+	tests := []struct {
+		name         string
+		opts         []Option
+		wantErr      error
+		wantContains []string
+	}{
+		{
+			name: "[Success] When: the limit is 1 ; Should: build the saga",
+			opts: []Option{WithMaxConcurrency(1)},
+		},
+		{
+			name: "[Success] When: the limit is 3 ; Should: build the saga",
+			opts: []Option{WithMaxConcurrency(3)},
+		},
+		{
+			name: "[Success] When: the option repeats with 5 then 1 ; Should: build the saga",
+			opts: []Option{WithMaxConcurrency(5), WithMaxConcurrency(1)},
+		},
+		{
+			name: "[Fail] When: the limit is 0 ; Should: refuse it",
+			opts: []Option{WithMaxConcurrency(0)}, wantErr: ErrInvalidStep, wantContains: []string{belowOne},
+		},
+		{
+			name: "[Fail] When: the limit is -1 ; Should: refuse it",
+			opts: []Option{WithMaxConcurrency(-1)}, wantErr: ErrInvalidStep, wantContains: []string{belowOne},
+		},
+		{
+			name: "[Fail] When: the option repeats with 2 then 0 ; Should: refuse the 0",
+			opts: []Option{WithMaxConcurrency(2), WithMaxConcurrency(0)}, wantErr: ErrInvalidStep,
+			wantContains: []string{belowOne},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			s, err := New[tripState](tripName, once("a", okAction), tt.opts...)
+			require.ErrorIs(t, err, tt.wantErr)
+			assert.Equal(t, tt.wantErr == nil, s != nil)
+
+			for _, part := range tt.wantContains {
+				assert.ErrorContains(t, err, part)
+			}
+		})
+	}
+}
+
 func middlewaresOf(rec *recorder, names []string) []Middleware {
 	mws := make([]Middleware, 0, len(names))
 

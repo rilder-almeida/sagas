@@ -171,7 +171,7 @@ func (r *runner[S]) launch(stepCtx, grace context.Context, c *crew[S]) {
 			continue
 		}
 
-		if r.serial && c.running > 0 {
+		if r.limit > 0 && c.running >= r.limit {
 			return
 		}
 
