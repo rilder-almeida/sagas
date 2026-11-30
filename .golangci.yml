@@ -113,9 +113,9 @@ linters:
 
   exclusions:
     rules:
+      # A table test holds all its rows in one function, so it passes the line limit.
       - path: _test\.go
         linters:
-          - mnd
           - funlen
       # The state reaches a step by value, so a step signature cannot take a pointer.
       - path: (^examples/|example_test\.go$)
