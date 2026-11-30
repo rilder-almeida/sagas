@@ -34,6 +34,12 @@ nav = [
   ] },
   { "Failures and recovery" = [
     "failures-and-recovery/index.md",
+    { "Retries" = "failures-and-recovery/retries.md" },
+    { "Parallel steps" = "failures-and-recovery/parallel-steps.md" },
+    { "The error of Run" = "failures-and-recovery/the-error-of-run.md" },
+    { "When a compensation fails" = "failures-and-recovery/compensation-failures.md" },
+    { "The grace period" = "failures-and-recovery/grace-period.md" },
+    { "Middleware recipes" = "failures-and-recovery/middleware-recipes.md" },
   ] },
   { "Journal and operations" = [
     "journal-and-operations/index.md",
