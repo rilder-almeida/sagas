@@ -28,7 +28,7 @@ This file lists the notable changes of each release. The format follows [Keep a 
 - `sagastest.Recorder.Wrap` makes `*sagastest.Recorder` a middleware value. `sagastest.Recorder.Attempts` returns a copy of the recorded attempts, in the order the calls returned.
 - `sagastest.Services` is the test type that holds the fakes of one case. Its method `Flow() *sagas.Group` gives the flow, and its method `Check` checks the fakes and the final state.
 - `sagastest.CompensationServices` is a `sagastest.Services` with the method `ExecuteLate`, which runs an action again after its compensation.
-- `sagastest.Case` is one named case. If the case passes, its method `Run` returns nil. Otherwise, `Run` returns an error that wraps a sentinel. `Run` panics on a `Case` that no case list built.
+- `sagastest.Case` is one named case. Its field `Name` names the case. If the case passes, its method `Run` returns nil. Otherwise, `Run` returns an error that wraps a sentinel. `Run` panics on a `Case` that no case list built.
 - `sagastest.CompensationCases`, `sagastest.PivotCases`, `sagastest.JournalCases` and `sagastest.SecretStoreCases` return the cases of a contract.
 - `sagastest.TestCompensations`, `sagastest.TestPivot`, `sagastest.TestJournal` and `sagastest.TestSecretStore` run each case of a contract in its own subtest.
 - The error of a case wraps one of seven sentinel errors: `sagastest.ErrCleanRun`, `sagastest.ErrNoStepToTest`, `sagastest.ErrNotStarted`, `sagastest.ErrOutcome`, `sagastest.ErrCheck`, `sagastest.ErrJournalContract` and `sagastest.ErrSecretStoreContract`.
