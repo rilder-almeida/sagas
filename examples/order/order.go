@@ -172,7 +172,7 @@ func newSaga(s *services, opts ...sagas.Option) (*sagas.Saga[order], error) {
 
 // --8<-- [end:saga]
 
-// --8<-- [start:run]
+// --8<-- [start:attempt-log]
 
 type attemptLog struct {
 	mu    sync.Mutex
@@ -186,6 +186,10 @@ func (l *attemptLog) Wrap(ctx context.Context, info sagas.CallInfo, call sagas.C
 
 	return call(ctx)
 }
+
+// --8<-- [end:attempt-log]
+
+// --8<-- [start:run]
 
 const (
 	smallAmount = 80
@@ -237,6 +241,10 @@ func run(w io.Writer) error {
 	return nil
 }
 
+// --8<-- [end:run]
+
+// --8<-- [start:report]
+
 func report(w io.Writer, o *order, runErr error) error {
 	var failed *sagas.RunError
 
@@ -261,7 +269,7 @@ func report(w io.Writer, o *order, runErr error) error {
 	return err
 }
 
-// --8<-- [end:run]
+// --8<-- [end:report]
 
 func execute(stdout, stderr io.Writer) int {
 	err := run(stdout)

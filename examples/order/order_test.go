@@ -1,17 +1,18 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"context"
+	"errors"
 	"io"
-	"io/fs"
 	"os"
 	"regexp"
+	"strings"
 	"syscall"
 	"testing"
 
 	"github.com/rilder-almeida/sagas"
-	"github.com/rilder-almeida/sagas/sagastest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -56,14 +57,58 @@ func failingWriter(t *testing.T) sink {
 	}}
 }
 
+var errWriteRefused = errors.New("write refused")
+
+const acceptedLines = 4
+
+type pipeRead struct {
+	text     string
+	closeErr error
+}
+
+func lastLineRefusingWriter(t *testing.T) sink {
+	t.Helper()
+
+	r, w := io.Pipe()
+	read := make(chan pipeRead, 1)
+
+	go func() {
+		lines := bufio.NewReader(r)
+
+		var got strings.Builder
+
+		for range acceptedLines {
+			line, err := lines.ReadString('\n')
+			got.WriteString(line)
+
+			if err != nil {
+				break
+			}
+		}
+
+		closeErr := r.CloseWithError(errWriteRefused)
+		read <- pipeRead{text: got.String(), closeErr: closeErr}
+	}()
+
+	return sink{writer: w, written: func() string {
+		require.NoError(t, w.Close())
+
+		got := <-read
+		require.NoError(t, got.closeErr)
+
+		return got.text
+	}}
+}
+
 func Test_run(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name       string
-		newWriter  writerFactory
-		wantOutput string
-		wantErr    error
+		name           string
+		newWriter      writerFactory
+		wantOutput     string
+		wantErrIs      error
+		wantErrPattern string
 	}{
 		{
 			name: "[Success] When: the writer accepts all writes ; " +
@@ -76,9 +121,21 @@ func Test_run(t *testing.T) {
 				"ord-3 attempts: reserve execute, fraud-check execute, charge pivot, ship execute\n",
 		},
 		{
-			name:      "[Fail] When: the writer fails ; Should: return the write error and write nothing",
-			newWriter: failingWriter,
-			wantErr:   syscall.EBADF,
+			name:           "[Fail] When: the writer fails ; Should: return the write error and write nothing",
+			newWriter:      failingWriter,
+			wantErrIs:      syscall.EBADF,
+			wantErrPattern: "^write /.+/out: bad file descriptor$",
+		},
+		{
+			name: "[Fail] When: the writer refuses the attempts line of the last run ; " +
+				"Should: return the write error after the four lines before it",
+			newWriter: lastLineRefusingWriter,
+			wantOutput: "ord-1: completed\n" +
+				"ord-2: compensated, pending: [], compensated: [reserve], failed: fraud-check\n" +
+				"ord-2 attempts: reserve execute, fraud-check execute, reserve compensate\n" +
+				"ord-3: completed\n",
+			wantErrIs:      errWriteRefused,
+			wantErrPattern: exactly(errWriteRefused.Error()),
 		},
 	}
 
@@ -90,14 +147,14 @@ func Test_run(t *testing.T) {
 
 			err := run(out.writer)
 
-			if tt.wantErr != nil {
-				var pathErr *fs.PathError
-
-				require.ErrorAs(t, err, &pathErr)
-				require.ErrorIs(t, err, tt.wantErr)
-			} else {
+			if tt.wantErrPattern == "" {
 				require.NoError(t, err)
+			} else {
+				require.Error(t, err)
+				require.Regexp(t, tt.wantErrPattern, err.Error())
 			}
+
+			require.ErrorIs(t, err, tt.wantErrIs)
 
 			assert.Equal(t, tt.wantOutput, out.written())
 		})
@@ -150,27 +207,24 @@ func Test_newSaga(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name         string
-		amount       int
-		wantReport   string
-		wantHeld     bool
-		wantRisk     string
-		wantAttempts []string
+		name       string
+		amount     int
+		wantReport string
+		wantHeld   bool
+		wantRisk   string
 	}{
 		{
 			name: "[Success] When: the order passes the fraud check ; " +
 				"Should: complete and keep the reservation",
-			amount:       fraudLimit,
-			wantReport:   "ord-9: completed\n",
-			wantHeld:     true,
-			wantRisk:     "low",
-			wantAttempts: []string{"reserve execute", "fraud-check execute", "charge pivot", "ship execute"},
+			amount:     fraudLimit,
+			wantReport: "ord-9: completed\n",
+			wantHeld:   true,
+			wantRisk:   "low",
 		},
 		{
-			name:         "[Fail] When: the fraud check flags the order ; Should: release the reservation, no charge",
-			amount:       fraudLimit + 1,
-			wantReport:   "ord-9: compensated, pending: [], compensated: [reserve], failed: fraud-check\n",
-			wantAttempts: []string{"reserve execute", "fraud-check execute", "reserve compensate"},
+			name:       "[Fail] When: the fraud check flags the order ; Should: release the reservation, no charge",
+			amount:     fraudLimit + 1,
+			wantReport: "ord-9: compensated, pending: [], compensated: [reserve], failed: fraud-check\n",
 		},
 	}
 
@@ -179,9 +233,8 @@ func Test_newSaga(t *testing.T) {
 			t.Parallel()
 
 			svc := newServices()
-			rec := sagastest.NewRecorder()
 
-			saga, err := newSaga(svc, sagas.WithMaxConcurrency(1), sagas.WithMiddleware(rec))
+			saga, err := newSaga(svc, sagas.WithMaxConcurrency(1))
 			require.NoError(t, err)
 
 			o := order{ID: "ord-9", Item: "lamp", Amount: tt.amount}
@@ -198,15 +251,6 @@ func Test_newSaga(t *testing.T) {
 			require.NoError(t, putErr)
 			assert.Equal(t, tt.wantHeld, id == "SKU-1")
 			assert.Equal(t, risk(tt.wantRisk), o.Risk)
-
-			recorded := rec.Attempts()
-			attempts := make([]string, 0, len(recorded))
-
-			for _, attempt := range recorded {
-				attempts = append(attempts, attempt.Step+" "+string(attempt.Phase))
-			}
-
-			assert.Equal(t, tt.wantAttempts, attempts)
 		})
 	}
 }
