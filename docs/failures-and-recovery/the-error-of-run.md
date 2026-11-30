@@ -13,7 +13,7 @@ This page tells you how to read the error that `Run` returns, and which traps to
 
 ## What Run returns
 
-A run ends in one of four ways: every [step](../glossary.md#step) is done, the part that ran is undone, a [compensation](../glossary.md#compensation) [failed](../glossary.md#failure), or the run stopped at or after the [pivot](../glossary.md#pivot), before the end. The last two wait for a person. [How a run ends](../core-model/the-pivot.md#how-a-run-ends) gives the four ends.
+A run ends in one of four ways. Every [step](../glossary.md#step) is done, or the part that ran is undone. Otherwise a [compensation](../glossary.md#compensation) [failed](../glossary.md#failure) or ended [unknown](../glossary.md#unknown), or the run stopped at or after the [pivot](../glossary.md#pivot), before the end. The last two wait for a person. [How a run ends](../core-model/the-pivot.md#how-a-run-ends) gives the four ends.
 
 The [result](../glossary.md#result) of `Run` has three forms:
 

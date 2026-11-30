@@ -8,7 +8,7 @@ This file lists the notable changes of each release. The format follows [Keep a 
 
 - `sagas.Pivot[S, R]` declares the pivot. A pivot is a type that embeds it and has an `Execute` method.
 - `sagas.None` is the output type of a step that produces nothing.
-- `sagas.FailurePolicy` sets the answer of a saga to a failed compensation of a step. `sagas.Block` is the default and blocks every compensation that waits on the failed one. `sagas.Continue` goes on with the compensations that remain. `sagas.BlockAll` blocks every compensation that did not start.
+- `sagas.FailurePolicy` sets the answer of a saga to a compensation of a step that fails or ends unknown after its attempts. `sagas.Block` is the default and blocks every compensation that waits on that one. `sagas.Continue` goes on with the compensations that remain. `sagas.BlockAll` blocks every compensation that did not start.
 - `sagas.RecoveryPolicy`, in the field `Step.RecoveryPolicy`, sets how a step retries its compensation and its action after the pivot. Its zero value retries without a limit.
 - `sagas.UnlimitedAttempts` is the `Attempts` value that sets no limit on the attempts of a call.
 - `sagas.DefaultAttemptTimeout` bounds each attempt of a call whose `AttemptTimeout` is zero.

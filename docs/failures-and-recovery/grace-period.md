@@ -7,7 +7,7 @@ tags:
 # The grace period
 
 !!! info "Level: Failures and recovery"
-    Before this page: [Retries](retries.md) and [When a compensation fails](compensation-failures.md).
+    Before this page: [Retries](retries.md) and [When a compensation does not succeed](compensation-failures.md).
 
 This page tells you how long the library goes on after the context of the caller ends, and the exact rules of that time.
 

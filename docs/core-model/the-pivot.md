@@ -55,7 +55,7 @@ A run ends in one of four ways:
 
 1. Every step is done, and the run is [completed](../glossary.md#completed).
 2. The part that ran is undone, and the run is [compensated](../glossary.md#compensated).
-3. A compensation failed, and the run ends [compensation failed](../glossary.md#compensation-failed).
+3. A compensation failed or ended unknown after its attempts, and the run ends [compensation failed](../glossary.md#compensation-failed).
 4. The run stopped at or after the pivot, before the end, and it is incomplete.
 
 The last two wait for a person. The [result](../glossary.md#result) of `Run` also covers two rare cases: the [journal](../glossary.md#journal) did not record the end, or another call owns the [execution](../glossary.md#execution).

@@ -65,7 +65,7 @@ Before the compensations start, the library stops the forward work. A step can f
 
 The library then undoes the steps along the reversed [flow](../glossary.md#flow). A compensation starts only after the compensations of the started steps that depend on its step end. Steps with no [dependency](../glossary.md#dependency) between them compensate at the same time, up to the [concurrency limit](../glossary.md#concurrency-limit). A business order between two steps is a dependency in the flow. With `sagas.WithMaxConcurrency(1)`, the compensations run one at a time.
 
-If a compensation fails after its attempts, the run ends [compensation failed](../glossary.md#compensation-failed), and a person must finish the undo. [How a run ends](the-pivot.md#how-a-run-ends) lists the four ends of a run. The level [Failures and recovery](../failures-and-recovery/index.md) covers that case.
+If a compensation fails or ends unknown after its attempts, the run ends [compensation failed](../glossary.md#compensation-failed), and a person must finish the undo. [How a run ends](the-pivot.md#how-a-run-ends) lists the four ends of a run. The level [Failures and recovery](../failures-and-recovery/index.md) covers that case.
 
 The pivot and the steps after it have no compensation. [The pivot](the-pivot.md) explains why.
 

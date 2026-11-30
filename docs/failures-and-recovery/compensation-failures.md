@@ -4,7 +4,7 @@ tags:
   - recovery
 ---
 
-# When a compensation fails
+# When a compensation does not succeed
 
 !!! info "Level: Failures and recovery"
     Before this page: [Parallel steps](parallel-steps.md) and [The error of Run](the-error-of-run.md).
