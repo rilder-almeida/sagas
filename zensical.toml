@@ -43,6 +43,12 @@ nav = [
   ] },
   { "Journal and operations" = [
     "journal-and-operations/index.md",
+    { "The journal" = "journal-and-operations/the-journal.md" },
+    { "Write a journal" = "journal-and-operations/write-a-journal.md" },
+    { "A run that needs a person" = "journal-and-operations/a-run-that-needs-a-person.md" },
+    { "Observability" = "journal-and-operations/observability.md" },
+    { "Trace a saga" = "journal-and-operations/tracing.md" },
+    { "Compatibility" = "journal-and-operations/compatibility.md" },
   ] },
   { "Tasks" = "tasks.md" },
   { "Tags" = "tags.md" },
