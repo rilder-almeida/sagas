@@ -22,10 +22,10 @@ Write middleware that opens one span for each [attempt](../glossary.md#attempt):
 5. End the span, and return the error of `call` unchanged.
 6. Pass the middleware to `sagas.New` with `sagas.WithMiddleware`.
 
-The `requestLog` middleware of [Observability](observability.md#how-do-i-log-each-attempt) has the same shape. It reads a value from the context, and then wraps the call:
+The program `examples/observability` has a `tracer` of its own, with only the standard library. A span holds a name and the name of its parent. When the span ends, the `tracer` prints one line. A real tracer, such as an OpenTelemetry tracer, takes the place of this `tracer` in production:
 
 ```go
---8<-- "examples/observability/observability.go:requestlog"
+--8<-- "examples/observability/observability.go:spans"
 ```
 
 ## How do I trace a whole run?
@@ -34,7 +34,20 @@ The `requestLog` middleware of [Observability](observability.md#how-do-i-log-eac
 2. Pass the context of the span to `Run`.
 3. When `Run` returns, record its error on the span, and end the span.
 
-The context of each call keeps the values of the context of `Run`. This holds also for the calls of [recovery](../glossary.md#recovery) after the context of the caller ends. So each attempt span is a child of the saga span.
+The `run` function of the program does this with `startSpan` and `spans.end`:
+
+```go
+--8<-- "examples/observability/observability.go:run"
+```
+
+The context of each call keeps the values of the context of `Run`. This holds also for the calls of [recovery](../glossary.md#recovery) after the context of the caller ends. So each attempt span is a child of the saga span. These are the span lines of `go run ./examples/observability`. [Observability](observability.md#run-the-program) shows the whole output:
+
+```console
+span reserve execute attempt 1, parent saga order: ok
+span charge execute attempt 1, parent saga order: provider busy
+span charge execute attempt 2, parent saga order: ok
+span saga order, parent none: ok
+```
 
 ## Why one span for each attempt
 
