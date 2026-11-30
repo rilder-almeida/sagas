@@ -106,10 +106,18 @@ The tests of the program break the trip on purpose with faults from `sagastest`.
 
 The function `tryTrip` runs the first trip with the faults that it gets. A `sagastest.Recorder` records each call. Then `tryTrip` prints how the run ended, each call, and the number of booked flights.
 
-??? example "The function that runs one trip with faults"
+??? example "The function that runs one trip with faults, and its helpers"
 
     ```go
     --8<-- "examples/trip/trip_test.go:try-trip"
+    ```
+
+    ```go
+    --8<-- "examples/trip/services.go:held"
+    ```
+
+    ```go
+    --8<-- "examples/trip/trip_test.go:err-hotel-down"
     ```
 
 Each scenario below is a Go `Example` function. `go test` runs it and compares what it prints with its `// Output:` comment, so every test run compares each output on this page. Each line of a call shows the step, the [phase](../glossary.md#phase), the attempt number and the error. The phase names the method that ran: `execute`, `pivot` or `compensate`. `<nil>` means that the call succeeded.

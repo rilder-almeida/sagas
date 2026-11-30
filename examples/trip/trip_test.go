@@ -26,8 +26,13 @@ const (
 	compensated = "trip-42: compensated, pending: []\n"
 )
 
+// --8<-- [start:err-hotel-down]
+
+var errHotelDown = errors.New("hotel service down")
+
+// --8<-- [end:err-hotel-down]
+
 var (
-	errHotelDown     = errors.New("hotel service down")
 	errLeftBehind    = errors.New("bookings left behind")
 	errNoLateAction  = errors.New("no late action for step")
 	errNoEarlyCancel = errors.New("no early cancel for step")

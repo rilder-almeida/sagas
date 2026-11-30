@@ -197,12 +197,16 @@ func (m *mailer) Send(ctx context.Context, key, address string) (string, error) 
 
 // --8<-- [end:fakes]
 
+// --8<-- [start:held]
+
 func (a *airline) Held() int {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
 	return len(a.active)
 }
+
+// --8<-- [end:held]
 
 func (h *hotels) Free(city string) int {
 	h.mu.Lock()

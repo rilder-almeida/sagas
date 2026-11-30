@@ -18,7 +18,7 @@ This page answers four questions about the tests of your own [saga](../glossary.
     --8<-- "examples/trip/trip_test.go"
     ```
 
-`canceledContext`, a helper in `services_test.go`, returns a context that is already cancelled.
+`canceledContext`, a helper in `services_test.go`, returns a context that is already canceled.
 
 ## How do I give my fakes to a test suite?
 
