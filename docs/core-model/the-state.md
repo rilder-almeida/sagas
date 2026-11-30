@@ -15,7 +15,7 @@ This page explains what goes into the [state](../glossary.md#state), which types
 The state holds only data. The library records it and copies it, so each value in it must survive an encoding and a decoding. Three kinds of thing go to three places:
 
 - Data of the request and the output of each step go into the state. In the trip, `Route` and `FlightID` are data.
-- A shared resource, such as the client of a service, goes into a field of the step. You build it once with the [flow](../glossary.md#flow), and every run uses it. In the trip, the `airline` field of the `flight` step is such a resource.
+- A shared resource goes into a field of the step. A resource is a value, such as a database client, that the step uses and that is not data. You build it once with the [flow](../glossary.md#flow), and every run uses it. In the trip, the `airline` field of the `flight` step is such a resource.
 - A resource of one run, such as a logger that carries the request ID, goes into the context that you pass to `Run`. Each step method gets a context that comes from it.
 
 A client or a function cannot be encoded, so it cannot go into the state. The library gives each copy of the state only the values that the encoding keeps.
@@ -36,7 +36,7 @@ A field carries no struct tag other than `sagas`, and only a top-level field car
 
 `sagas.New` refuses a state type that breaks a rule. The error names the path of the field and the rule. A list of rules finds the problem at `New`, before the first run. The rejected design encoded a sample value and decoded it again. That design needs a sample for each hard case, and its error names a difference, not a rule. Another rejected design refused every type of the standard library. That list needs upkeep, and it refuses types that pass the round trip unchanged, such as `time.Month`.
 
-Some values pass the type rules but fail the encoding: NaN, an infinity, and a pointer cycle. Such a value in the state that you pass to `Run` fails the run before it starts, with `sagas.ErrInvalidState`. Such a value in the output of a step fails the [commit](../glossary.md#commit) of that output. Two pointers to one value become two values in a copy.
+Some values pass the type rules, but the encoding refuses them: NaN, an infinity, and a pointer cycle. If such a value is in the state that you pass to `Run`, `Run` returns `sagas.ErrInvalidState` before the run starts. If such a value is in the output of a step, the [commit](../glossary.md#commit) of that output returns `sagas.ErrInvalidState`. Two pointers to one value become two values in a copy.
 
 ## How a step sees the state
 
@@ -44,11 +44,11 @@ Each step method gets a copy of the state. The copy holds the state that you pas
 
 In a `Sequence`, a later step reads the outputs of the earlier ones. A later output of one type replaces an earlier one. In a `Parallel`, two steps that run at the same time cannot have the same output type: `New` refuses them. So the steps of one run never write the same field at the same time.
 
-An [attempt](../glossary.md#attempt) that does not [succeed](../glossary.md#success) changes nothing. The output of an attempt that succeeds enters the committed state at once. When the run ends, `Run` writes the committed state back into the value that you passed to it.
+An [attempt](../glossary.md#attempt) that does not [succeed](../glossary.md#success) changes nothing. The output of an attempt that succeeds enters the committed state. When the run ends, `Run` writes the committed state back into the value that you passed to it.
 
 ## One typed state
 
-A [saga](../glossary.md#saga) has one state type, and every step reads it. The compiler checks the type of each output. The rejected design passed the output of each step to the steps after it. In a flow of many steps, the outputs have many types, so that design ends in `any` and type assertions. A `map[string]any` is worse, because its errors appear only at run time.
+A [saga](../glossary.md#saga) has one state type, and every step reads it. The compiler checks the types of the state and of each step. As it builds the saga, `New` checks the rest: each output has exactly one field of its type in the state, and each step method has the right shape. The rejected design passed the output of each step to the steps after it. In a flow of many steps, the outputs have many types, so that design ends in `any` and type assertions. A `map[string]any` is worse, because its errors appear only at run time.
 
 ## A rename of a field
 

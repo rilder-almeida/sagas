@@ -53,6 +53,4 @@ For `acct-3`, `Enabled` also returned false. The server store then refused the `
 - If `Enabled` panics, the step fails.
 - The [pivot](../glossary.md#pivot) has no `Enabled`. `sagas.New` refuses a pivot that has one.
 
-## Why `Enabled` is a method
-
-The rejected designs were a special error that means "skip", and an [action](../glossary.md#action) that returns `nil` with no work. The first one starts the step before it skips it. The second one reports a false [success](../glossary.md#success), and the library then compensates a step that did nothing.
+[Why `Enabled` is a method](steps-and-compensations.md#why-enabled-is-a-method) explains the choice.

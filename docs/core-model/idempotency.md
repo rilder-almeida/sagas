@@ -11,9 +11,9 @@ tags:
 
 This page explains why the library can call a [step](../glossary.md#step) method twice. It also explains how the [idempotency key](../glossary.md#idempotency-key) lets a service see the repeat.
 
-## At least once
+## A call can run twice
 
-The library calls each [action](../glossary.md#action) and each [compensation](../glossary.md#compensation) at least once, and it can call one twice. A retry after a timeout repeats a call. A compensation after an [unknown](../glossary.md#unknown) [outcome](../glossary.md#outcome) runs although the action perhaps never applied. The library cannot know whether the first call changed anything outside. So it asks one thing of each step method: a second call has the same effect as the first one. This property is idempotency.
+Not every [action](../glossary.md#action) and [compensation](../glossary.md#compensation) runs. A [skipped step](../glossary.md#skipped-step) never runs, a step does not start after an earlier step [failed](../glossary.md#failure), and a [completed](../glossary.md#completed) run runs no compensation. When the library calls a method that runs, it can call it more than once. A retry after a timeout repeats a call. A compensation after an [unknown](../glossary.md#unknown) [outcome](../glossary.md#outcome) runs although the action perhaps never applied. The library cannot know whether the first call changed anything outside. So it asks one thing of each step method: a second call has the same effect as the first one. This property is idempotency.
 
 ## The key
 
@@ -27,7 +27,7 @@ The execution ID comes from the state, so a repeated request gets the same key. 
 
 Some providers refuse a key that comes back with other parameters. Stripe is one. It compares each request with the first request of its key. If the parameters differ, it returns an error. A charge and its refund are two requests with different parameters. If the compensation sends the key of its step on the refund, Stripe refuses it.
 
-For such a provider, the compensation sends the key plus a suffix, such as `trip/trip-42/charge/compensate`, on the undo request. It still uses the plain key to find the effect to undo.
+For such a provider, the compensation sends the key plus a suffix on the undo request. For the `hotel` step of the trip, that key is `trip/trip-42/hotel/compensate`. It still uses the plain key to find the effect to undo.
 
 ## The retention window
 
@@ -37,7 +37,7 @@ A provider keeps a key only for a time, its retention window. Stripe can drop a 
 
 A compensation must be correct in three cases. Each case can happen in production.
 
-1. The action never applied. The call timed out or [failed](../glossary.md#failure) before it changed anything, and the compensation still runs. It finds nothing and returns `nil`. The trip services answer `errNotFound` for this case, and the compensation returns `nil` for that answer.
+1. The action never applied. The call timed out or failed before it changed anything, and the compensation still runs. It finds nothing and returns `nil`. The trip services answer `errNotFound` for this case, and the compensation returns `nil` for that answer.
 2. The compensation runs twice. A retry repeats it, and the second run has the same effect as the first.
 3. The action lands after its compensation. A slow call that the library gave up on still reaches the service later. The compensation tolerates this, usually because the service refuses an action whose key it already canceled. The trip services answer `errCanceled` for this case.
 

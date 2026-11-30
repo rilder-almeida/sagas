@@ -9,7 +9,7 @@ tags:
 !!! info "Level: Core model"
     Before this page: [Book a trip](book-a-trip.md).
 
-This page explains what a [step](../glossary.md#step) is in code and what each of its methods does. It also tells you which steps the library compensates.
+This page explains what a [step](../glossary.md#step) is in code and what each of its methods does. It also tells you which steps the library [compensates](../glossary.md#compensation).
 
 ## A step is a type
 
@@ -19,11 +19,11 @@ The settings of a step are the fields of the embedded `sagas.Step`:
 
 | Field | What it sets |
 |---|---|
-| `Name` | The name of the step. Empty means the name of the type in kebab case, so the type `fraudCheck` becomes `fraud-check`. |
+| `Name` | The name of the step. Empty means the name of the type in kebab case, lowercase words joined by hyphens: the type `fraudCheck` becomes `fraud-check`. |
 | `Description` | Free text that `sagas.Inspect` reports. |
 | `RetryPolicy` | The [retry policy](../glossary.md#retry-policy) of the [action](../glossary.md#action) of a step before the pivot. |
 | `AttemptTimeout` | The bound of each [attempt](../glossary.md#attempt) of the action of a step before the pivot. Zero means `DefaultAttemptTimeout`, 30 seconds. |
-| `RecoveryPolicy` | The retry policy of the [compensation](../glossary.md#compensation), and of the action of a step after the pivot. |
+| `RecoveryPolicy` | The retry policy of the compensation, and of the action of a step after the pivot. |
 | `FailurePolicy` | The answer of the [saga](../glossary.md#saga) to a [failed](../glossary.md#failure) compensation of this step. Empty means [`Block`](../glossary.md#block). |
 
 `sagas.Pivot` has the fields `Name`, `Description`, `RetryPolicy` and `AttemptTimeout`. It has no `RecoveryPolicy` and no `FailurePolicy`, because a pivot has no compensation.
@@ -41,7 +41,7 @@ A step has methods with fixed names. `sagas.New` finds each method by its name a
 | [`Enabled`](../glossary.md#enabled) | `Enabled(ctx, s S) bool` | Optional. It decides from the state whether the step runs. A step whose `Enabled` returns false is a [skipped step](../glossary.md#skipped-step). [Run a step only for some requests](conditional-steps.md) shows how. |
 | `Wrap` | `Wrap(ctx, info, call) error` | Optional. It is [middleware](../glossary.md#middleware) for this one step. It runs inside the middleware of the saga, next to the call. |
 
-Each method gets the state by value. `Execute` and `Compensate` both get the input of the step and any output of `Execute`. A method changes the state only through the output that it returns.
+Each method gets the state by value. `Compensate` gets the same input as `Execute`. If `Execute` returned an output, `Compensate` gets that output too. A method changes the state only through the output that it returns.
 
 Each method must be idempotent, safe for concurrent use, and honor its context. Idempotent means that a second call has the same effect as the first one. [Idempotency](idempotency.md) explains why the library asks for it.
 
@@ -49,17 +49,21 @@ If a method has a known name and a wrong shape, `New` refuses the step. A method
 
 ## Why a step is a type
 
-The methods of a type show what a step can do, and the compiler checks the type of the state and of the output. The rejected design built a step from functional options. The behavior then spread over closures, one for each option, and each option needed its own check against a repeat.
+The methods of a type show what a step can do. The compiler checks the types of the state and of each step. As it builds the saga, `New` checks the rest: each output has exactly one field of its type in the state, and each step method has the right shape. The rejected design built a step from functional options. The behavior then spread over closures, one for each option, and each option needed its own check against a repeat.
+
+## Why `Enabled` is a method
+
+The rejected designs were a special error that means "skip", and an action that returns `nil` with no work. The first one starts the step before it skips it. The second one reports a false [success](../glossary.md#success), and the library then compensates a step that did nothing.
 
 ## When a compensation runs
 
-If a run stops before the pivot applies, the library runs the compensation of every started step of the [compensable zone](../glossary.md#compensable-zone) that has one. A started step is a step whose call [succeeded](../glossary.md#success), failed or ended [unknown](../glossary.md#unknown). A call that timed out can still reach the service later. A library that compensates only the steps that succeeded never cancels a hotel booking that the service accepts late.
+If a run stops before the pivot applies, the library runs the compensation of every started step of the [compensable zone](../glossary.md#compensable-zone) that has one. A started step is a step whose call succeeded, failed or ended [unknown](../glossary.md#unknown). A call that timed out can still reach the service later. A library that compensates only the steps that succeeded never cancels a hotel booking that the service accepts late.
 
 A skipped step never started, so the library never compensates it.
 
-Before the compensations start, the library stops the forward work. On the first failure or unknown [outcome](../glossary.md#outcome), it cancels the context of the running steps and starts no new step. Then it waits for each running step to return. A compensation that runs while a [sibling](../glossary.md#sibling) still runs forward mixes the two directions in the journal.
+Before the compensations start, the library stops the forward work. A step can fail or end with an unknown [outcome](../glossary.md#outcome) after its attempts. Then the library cancels the context of the running steps and starts no new step. Then it waits for each running step to return. A compensation that runs while a [sibling](../glossary.md#sibling) still runs forward mixes the two directions in the journal.
 
-The library then undoes the steps along the reversed [flow](../glossary.md#flow). A compensation starts only after the compensations of the started steps that depend on its step end. Steps with no [dependency](../glossary.md#dependency) between them compensate at the same time, up to the [concurrency limit](../glossary.md#concurrency-limit). A business order between two steps is a dependency in the flow, so no option runs the compensations one at a time.
+The library then undoes the steps along the reversed [flow](../glossary.md#flow). A compensation starts only after the compensations of the started steps that depend on its step end. Steps with no [dependency](../glossary.md#dependency) between them compensate at the same time, up to the [concurrency limit](../glossary.md#concurrency-limit). A business order between two steps is a dependency in the flow. With `sagas.WithMaxConcurrency(1)`, the compensations run one at a time.
 
 If a compensation fails after its attempts, the run ends [compensation failed](../glossary.md#compensation-failed), and a person must finish the undo. [How a run ends](the-pivot.md#how-a-run-ends) lists the four ends of a run. The level [Failures and recovery](../failures-and-recovery/index.md) covers that case.
 

@@ -92,13 +92,59 @@ If another attempt cannot [succeed](../glossary.md#success), a step wraps the er
     --8<-- "examples/trip/trip.go:run"
     ```
 
-`sagas.New` builds the saga from the flow. `Run` runs one execution on a pointer to the state. The `report` function prints how each run ended. For a run that did not complete, the [result](../glossary.md#result) is a `*sagas.RunError`, and `report` prints its `Kind` and its `Pending` field. [How a run ends](the-pivot.md#how-a-run-ends) lists the four kinds of end.
+`sagas.New` builds the saga from the flow. `Run` runs one execution on a pointer to the state. The `report` function prints how each run ended. For a run that began and did not complete, the [result](../glossary.md#result) is a `*sagas.RunError`, and `report` prints its `Kind` and its `Pending` field. An error before the [saga-started event](../glossary.md#saga-started-event) is stored returns as it is, and `report` returns it in the `default` case of its `switch`. [How a run ends](the-pivot.md#how-a-run-ends) lists the four kinds of end.
 
 ## What happened
 
 For `trip-42`, each of the four steps succeeded, so the run completed.
 
 For `trip-43`, the `flight` step succeeded. The `hotel` step asked for a room in Porto and got `errNoRooms`. The permanent error stopped the retries, and the step [failed](../glossary.md#failure) before the pivot. The library then ran the compensations of the started steps in reverse order: first `hotel`, then `flight`. The hotel never booked, so its compensation got `errNotFound` and returned `nil`. Each compensation succeeded, so the run ended [compensated](../glossary.md#compensated) with no [pending](../glossary.md#pending) step. The `charge` step never ran, so the card was never charged.
+
+## 6. Break a step on purpose
+
+The tests of the program break the trip on purpose with faults from `sagastest`. A fault is [middleware](../glossary.md#middleware), a value that wraps each call of a step. You give it to `sagas.New` with `sagas.WithMiddleware`.
+
+The function `tryTrip` runs the first trip with the faults that it gets. A `sagastest.Recorder` records each call. Then `tryTrip` prints how the run ended, each call, and the number of booked flights.
+
+??? example "The function that runs one trip with faults"
+
+    ```go
+    --8<-- "examples/trip/trip_test.go:try-trip"
+    ```
+
+Each scenario below is a Go `Example` function. `go test` runs it and compares what it prints with its `// Output:` comment, so every test run compares each output on this page. Each line of a call shows the step, the [phase](../glossary.md#phase), the attempt number and the error. The phase names the method that ran: `execute`, `pivot` or `compensate`. `<nil>` means that the call succeeded.
+
+### A clean run
+
+```go
+--8<-- "examples/trip/trip_test.go:example-clean"
+```
+
+With no fault, each step runs once, and the run completes. One flight stays booked.
+
+### The hotel fails
+
+```go
+--8<-- "examples/trip/trip_test.go:example-hotel-down"
+```
+
+`sagastest.Fail` returns an error from the `hotel` step without a call to the service. `sagastest.OnPhase(sagas.PhaseExecute)` limits the fault to the [action](../glossary.md#action), so the compensation of the hotel still runs. The `hotel` step failed three times, because a step makes three attempts by default. The library then compensated `hotel` and `flight`, in reverse order, and no flight stays booked. [Steps and compensations](steps-and-compensations.md#when-a-compensation-runs) explains which steps the library compensates.
+
+### The reply of the flight gets lost
+
+```go
+--8<-- "examples/trip/trip_test.go:example-lost-reply"
+```
+
+`sagastest.Unknown` calls the step, and then returns `context.DeadlineExceeded`, so the reply looks lost. The booking landed, but the saga does not know it: the [outcome](../glossary.md#outcome) is [unknown](../glossary.md#unknown). `sagastest.OnAttempts(1)` limits the fault to the first attempt. The second attempt sends the same idempotency key, so the airline returns the first booking and books nothing new. One flight stays booked. [Idempotency](idempotency.md) explains the key.
+
+### The email step panics
+
+```go
+--8<-- "examples/trip/trip_test.go:example-crash"
+```
+
+`sagastest.Panic` calls the step and then panics. The email went out, but the saga does not know it. A panic stops the retries at once, because a retry only repeats a defect in the code. The `email` step comes after the pivot, so the library undoes nothing. The run ends [incomplete](../glossary.md#incomplete), with `email` pending, and a person must find out whether the email went out. [The pivot](the-pivot.md#after-the-pivot) explains why.
 
 ## Run the tests
 
@@ -109,6 +155,6 @@ $ go test ./examples/trip
 ok  	github.com/rilder-almeida/sagas/examples/trip	0.363s
 ```
 
-The tests inject a failure, a lost reply and a panic into the trip, and they run the test suites of `sagastest` on it. [Test a saga](test-a-saga.md) shows that file, and how to write the same tests for your own saga.
+The tests also run the [test suites](../glossary.md#test-suite) of `sagastest` on the trip. [Test a saga](test-a-saga.md) shows that file, and how to write the same tests for your own saga.
 
 Next, read [steps and compensations](steps-and-compensations.md).

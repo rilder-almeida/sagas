@@ -18,6 +18,8 @@ This page answers four questions about the tests of your own [saga](../glossary.
     --8<-- "examples/trip/trip_test.go"
     ```
 
+`canceledContext`, a helper in `services_test.go`, returns a context that is already cancelled.
+
 ## How do I give my fakes to a test suite?
 
 A [test suite](../glossary.md#test-suite) of `sagastest` builds the saga itself, once for each case. It needs your [fakes](../glossary.md#fakes), fresh for each case, through a type that you write: the [services under test](../glossary.md#services-under-test).
@@ -28,13 +30,13 @@ A [test suite](../glossary.md#test-suite) of `sagastest` builds the saga itself,
 4. For `sagastest.TestCompensations`, give it an `ExecuteLate(ctx, state *S, step, key string) error` method. It runs the [action](../glossary.md#action) of the named [step](../glossary.md#step) again on the fakes, with the key that it gets. The trip books the flight or the hotel again with that key.
 5. Write a function that takes a `*testing.T` and returns a fresh value of the type, over fresh fakes, on each call. The trip uses `newTripServices`.
 
-If your saga needs options, such as a [journal](../glossary.md#journal), give the type an `Options() []sagas.Option` method. The test suite builds the saga with those options, and adds its own [middleware](../glossary.md#middleware) after them. It also adds `sagas.WithMaxConcurrency(1)`, so each case runs one step or compensation at a time.
+If your saga needs options, such as a [journal](../glossary.md#journal), give the type an `Options() []sagas.Option` method. The test suite builds the saga with those options, and adds its own [middleware](../glossary.md#middleware) after them. It also adds `sagas.WithMaxConcurrency(1)`, so each case runs one step or [compensation](../glossary.md#compensation) at a time.
 
 ## How do I prove the compensations?
 
-Call `sagastest.TestCompensations` in a test. Give it the `*testing.T`, the name of the saga, and a state for a run in which every step succeeds. Give it also your function from step 5. In the trip file, `Test_newServices` makes this call with `"trip"`, `newTrips()[0]` and `newTripServices`.
+Call `sagastest.TestCompensations` in a test. Give it the `*testing.T`, the name of the saga, and a state for a run in which every step [succeeds](../glossary.md#success). Give it also your function from step 5. In the trip file, `Test_newServices` makes this call with `"trip"`, `newTrips()[0]` and `newTripServices`.
 
-The test suite runs a clean run first, a run with no fault. Then it runs three cases for each step that has a [compensation](../glossary.md#compensation), each case in its own subtest named after the step and the case:
+The test suite runs a clean run first, a run with no fault. Then it runs three cases for each step that has a compensation, each case in its own subtest named after the step and the case:
 
 - `never applied`: the action [fails](../glossary.md#failure) before it calls the service. The compensation must find nothing and return `nil`.
 - `compensation runs twice`: the action reaches the service and then panics, so its [outcome](../glossary.md#outcome) is [unknown](../glossary.md#unknown). The compensation then runs twice, and the second run must change nothing.
@@ -55,7 +57,7 @@ For this suite, your type needs only `Flow` and `Check`. After the clean run, it
 
 ## How do I read a failure of a test suite?
 
-Each error of a test suite wraps one sentinel error of `sagastest`. Find it in this table:
+Each error of a test suite wraps one sentinel error, one fixed error value of `sagastest` that you match with `errors.Is`. Find it in this table:
 
 | The error wraps | What it means |
 |---|---|
@@ -75,7 +77,7 @@ The test suites cover the cases above. For any other case, build the saga yourse
 - `sagastest.Unknown(step)` runs the call, and then returns `context.DeadlineExceeded` as a lost reply.
 - `sagastest.Panic(step)` runs the call, and then panics.
 
-`sagastest.OnPhase` limits a fault to one phase, and `sagastest.OnAttempts` limits it to the listed attempt numbers. A `sagastest.Recorder` is middleware that records each call. Its `Attempts` method returns one `sagastest.Attempt` for each call, with the step, the [phase](../glossary.md#phase), the attempt number and the error. In the trip file, `tryTrip` shows this, and its `Example` functions show what each fault does to the trip.
+`sagastest.OnPhase` limits a fault to one [phase](../glossary.md#phase), and `sagastest.OnAttempts` limits it to the listed attempt numbers. A `sagastest.Recorder` is middleware that records each call. Its `Attempts` method returns one `sagastest.Attempt` for each call, with the step, the phase, the attempt number and the error. In the trip file, `tryTrip` shows this, and its `Example` functions show what each fault does to the trip.
 
 ## Run the cases from your own runner
 
