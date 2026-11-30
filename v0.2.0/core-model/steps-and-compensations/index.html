@@ -1,0 +1,1688 @@
+
+
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://rilder-almeida.github.io/sagas/v0.2.0/core-model/steps-and-compensations/">
+      
+      
+      
+      
+        <link rel="prev" href="../book-a-trip/">
+      
+      
+        <link rel="next" href="../the-pivot/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="zensical-0.1.4">
+    
+    
+      
+        <title>Steps and compensations - sagas</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../../assets/stylesheets/modern/main.5cb9f1ba.min.css">
+      
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,500,500i,700,700i%7CJetBrains+Mono:400,400i,700,700i&amp;display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"JetBrains Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-hidden="true"></label>
+    <div data-md-component="skip">
+      <a href="#__skip" class="md-skip">
+        Skip to content
+      </a>
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+          <aside class="md-banner md-banner--warning">
+            <div class="md-banner__inner md-grid md-typeset">
+              
+  This is not the latest release.
+  <a href="../../..">Go to the latest release.</a>
+
+            </div>
+            <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL("../..",location),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
+          </aside>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="sagas" class="md-header__button md-logo" aria-label="sagas" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-book-open" viewBox="0 0 24 24"><path d="M12 5v16M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+      <span class="md-visually-hidden">Navigation</span>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            sagas
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Steps and compensations
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+          <span class="md-visually-hidden">Search</span>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="sagas" class="md-nav__button md-logo" aria-label="sagas" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-book-open" viewBox="0 0 24 24"><path d="M12 5v16M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></svg>
+
+    </a>
+    sagas
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Basics
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Basics
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../basics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Basics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../basics/what-is-a-saga/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What is a saga
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../basics/first-saga/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Your first saga
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Glossary
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Core model
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Core model
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Core model
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../book-a-trip/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Book a trip
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Steps and compensations
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="././" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Steps and compensations
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#a-step-is-a-type" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A step is a type
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-methods" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The methods
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-a-step-is-a-type" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Why a step is a type
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-enabled-is-a-method" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Why <code>Enabled</code> is a method
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-a-compensation-runs" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        When a compensation runs
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="When a compensation runs">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#why-a-run-stops" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Why a run stops
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-new-refuses" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What <code>New</code> refuses
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../the-pivot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The pivot
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../idempotency/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Idempotency
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../the-state/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The state
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../conditional-steps/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Run a step only for some requests
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../isolation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Isolation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../test-a-saga/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Test a saga
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Failures and recovery
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Failures and recovery
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../failures-and-recovery/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Failures and recovery
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../failures-and-recovery/retries/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Retries
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../failures-and-recovery/parallel-steps/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Parallel steps
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../failures-and-recovery/the-error-of-run/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The error of Run
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../failures-and-recovery/compensation-failures/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  When a compensation does not succeed
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../failures-and-recovery/grace-period/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The grace period
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../failures-and-recovery/middleware-recipes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Middleware recipes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Journal and operations
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Journal and operations
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../journal-and-operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Journal and operations
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../journal-and-operations/the-journal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The journal
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../journal-and-operations/write-a-journal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Write a journal
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../journal-and-operations/a-run-that-needs-a-person/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A run that needs a person
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../journal-and-operations/observability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Observability
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../journal-and-operations/tracing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Trace a saga
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../journal-and-operations/compatibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Compatibility
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tasks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tags/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tags
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#a-step-is-a-type" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A step is a type
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-methods" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The methods
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-a-step-is-a-type" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Why a step is a type
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-enabled-is-a-method" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Why <code>Enabled</code> is a method
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-a-compensation-runs" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        When a compensation runs
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="When a compensation runs">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#why-a-run-stops" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Why a run stops
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-new-refuses" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What <code>New</code> refuses
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                <a id="__skip" tabindex="-1"></a>
+                
+                  
+
+
+<h1 id="steps-and-compensations">Steps and compensations<a class="headerlink" href="#steps-and-compensations" title="Permanent link">&para;</a></h1>
+<div class="admonition info">
+<p class="admonition-title">Level: Core model</p>
+<p>Before this page: <a href="../book-a-trip/">Book a trip</a>.</p>
+</div>
+<p>This page explains what a <a href="../../glossary/#step">step</a> is in code and what each of its methods does. It also tells you which steps the library <a href="../../glossary/#compensation">compensates</a>.</p>
+<h2 id="a-step-is-a-type">A step is a type<a class="headerlink" href="#a-step-is-a-type" title="Permanent link">&para;</a></h2>
+<p>A step is a pointer to a type of your own. The type embeds <code>sagas.Step[S, R]</code>, where <code>S</code> is the <a href="../../glossary/#state">state</a> type and <code>R</code> is the type of the output of the step. The type of the <a href="../../glossary/#pivot">pivot</a> embeds <code>sagas.Pivot[S, R]</code> instead. A step keeps its outside services in its own fields, such as the <code>airline</code> field of the <code>flight</code> step in the trip.</p>
+<p>The settings of a step are the fields of the embedded <code>sagas.Step</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>What it sets</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Name</code></td>
+<td>The name of the step. Empty means the name of the type in kebab case, lowercase words joined by hyphens: the type <code>fraudCheck</code> becomes <code>fraud-check</code>.</td>
+</tr>
+<tr>
+<td><code>Description</code></td>
+<td>Free text that <code>sagas.Inspect</code> reports.</td>
+</tr>
+<tr>
+<td><code>RetryPolicy</code></td>
+<td>The <a href="../../glossary/#retry-policy">retry policy</a> of the <a href="../../glossary/#action">action</a> of a step before the pivot.</td>
+</tr>
+<tr>
+<td><code>AttemptTimeout</code></td>
+<td>The bound of each <a href="../../glossary/#attempt">attempt</a> of the action of a step before the pivot. Zero means <code>DefaultAttemptTimeout</code>, 30 seconds.</td>
+</tr>
+<tr>
+<td><code>RecoveryPolicy</code></td>
+<td>The retry policy of the compensation, and of the action of a step after the pivot.</td>
+</tr>
+<tr>
+<td><code>FailurePolicy</code></td>
+<td>The answer of the <a href="../../glossary/#saga">saga</a> to a compensation of this step that does not succeed. Empty means <a href="../../glossary/#block"><code>Block</code></a>.</td>
+</tr>
+</tbody>
+</table>
+<p><code>sagas.Pivot</code> has the fields <code>Name</code>, <code>Description</code>, <code>RetryPolicy</code> and <code>AttemptTimeout</code>. It has no <code>RecoveryPolicy</code> and no <code>FailurePolicy</code>, because a pivot has no compensation.</p>
+<p>If the <a href="../../glossary/#journal">journal</a> of a saga outlives the process, set <code>Name</code> on each step. A rename of the type then keeps the names that the journal stored.</p>
+<h2 id="the-methods">The methods<a class="headerlink" href="#the-methods" title="Permanent link">&para;</a></h2>
+<p>A step has methods with fixed names. <code>sagas.New</code> finds each method by its name and checks its shape.</p>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Shape</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Execute</code></td>
+<td><code>Execute(ctx, s S) (R, error)</code>. For the output <code>sagas.None</code>: <code>Execute(ctx, s S) error</code>.</td>
+<td>The action. Every step has one. Its output goes into the field of the state that has the type <code>R</code>.</td>
+</tr>
+<tr>
+<td><code>Compensate</code></td>
+<td><code>Compensate(ctx, s S) error</code>. For an output other than <code>sagas.None</code>, also <code>Compensate(ctx, s S) (R, error)</code>.</td>
+<td>Optional. It undoes the effect of the action. The first shape puts the output field back to its value before the step. The second shape sets the output field to the value that it returns.</td>
+</tr>
+<tr>
+<td><a href="../../glossary/#enabled"><code>Enabled</code></a></td>
+<td><code>Enabled(ctx, s S) bool</code></td>
+<td>Optional. It decides from the state whether the step runs. A step whose <code>Enabled</code> returns false is a <a href="../../glossary/#skipped-step">skipped step</a>. <a href="../conditional-steps/">Run a step only for some requests</a> shows how.</td>
+</tr>
+<tr>
+<td><code>Wrap</code></td>
+<td><code>Wrap(ctx, info, call) error</code></td>
+<td>Optional. It is <a href="../../glossary/#middleware">middleware</a> for this one step. It runs inside the middleware of the saga, next to the call.</td>
+</tr>
+</tbody>
+</table>
+<p>Each method gets the state by value. <code>Compensate</code> gets the same input as <code>Execute</code>. If <code>Execute</code> returned an output, <code>Compensate</code> gets that output too. A method changes the state only through the output that it returns.</p>
+<p>Each method must be idempotent, safe for concurrent use, and honor its context. Idempotent means that a second call has the same effect as the first one. <a href="../idempotency/">Idempotency</a> explains why the library asks for it.</p>
+<p>If a method has a known name and a wrong shape, <code>New</code> refuses the step. A method with a misspelled name, such as <code>Compenstate</code>, is an ordinary method. <code>New</code> does not see it, and the step runs without it. <code>sagas.Inspect</code> reports which methods <code>New</code> found, in the fields <code>Pivot</code>, <code>Compensate</code>, <code>Enabled</code> and <code>Wrap</code> of each <code>StepReport</code>. Neither function sees a method that a field of the same name hides, or that two embedded types both have.</p>
+<h2 id="why-a-step-is-a-type">Why a step is a type<a class="headerlink" href="#why-a-step-is-a-type" title="Permanent link">&para;</a></h2>
+<p>The methods of a type show what a step can do. The compiler checks that <code>Run</code> gets a pointer to the state of the saga. <code>New</code> checks every step as it builds the saga. Each step embeds the state type of the saga. Each output has exactly one field of its type in the state, and each step method has the right shape. <code>New</code> refuses a wrong <a href="../../glossary/#definition">definition</a>, before any run. The rejected design built a step from functional options. The behavior then spread over closures, one for each option, and each option needed its own check against a repeat.</p>
+<h2 id="why-enabled-is-a-method">Why <code>Enabled</code> is a method<a class="headerlink" href="#why-enabled-is-a-method" title="Permanent link">&para;</a></h2>
+<p>The rejected designs were a special error that means "skip", and an action that returns <code>nil</code> with no work. The first one starts the step before it skips it. The second one reports a false <a href="../../glossary/#success">success</a>, and the library then compensates a step that did nothing.</p>
+<h2 id="when-a-compensation-runs">When a compensation runs<a class="headerlink" href="#when-a-compensation-runs" title="Permanent link">&para;</a></h2>
+<p>If a run <a href="#why-a-run-stops">stops</a> before the pivot applies, the library runs the compensation of every started step of the <a href="../../glossary/#compensable-zone">compensable zone</a> that has one. A started step is a step whose call succeeded, <a href="../../glossary/#failure">failed</a> or ended <a href="../../glossary/#unknown">unknown</a>. A call that timed out can still reach the service later. A library that compensates only the steps that succeeded never cancels a hotel booking that the service accepts late.</p>
+<p>A skipped step never started, so the library never compensates it.</p>
+<h3 id="why-a-run-stops">Why a run stops<a class="headerlink" href="#why-a-run-stops" title="Permanent link">&para;</a></h3>
+<p>A run stops before its end for one of these causes:</p>
+<ul>
+<li>The call of a step <a href="../../glossary/#failure">fails</a> after its attempts.</li>
+<li>The call of a step ends <a href="../../glossary/#unknown">unknown</a> after its attempts.</li>
+<li>The context of the caller ends before the library starts the next step.</li>
+<li>The output of a step does not encode, or the state does not copy before its <code>Enabled</code> or its call.</li>
+<li>The <code>Enabled</code> of a step panics or exits its goroutine.</li>
+<li>The <a href="../../glossary/#journal">journal</a> or the secret store does not store an <a href="../../glossary/#event">event</a> of a step.</li>
+</ul>
+<p>If the run stops before the pivot applies, the library undoes the started steps. A pivot that ends unknown counts as applied, so the library does not undo it. If the run stops after the pivot applied, it stops <a href="../../glossary/#incomplete">incomplete</a>. After the pivot, the end of the context of the caller stops the run only at the end of the <a href="../../glossary/#grace-period">grace period</a>. Another <a href="../../glossary/#writer">writer</a> that appends to the <a href="../../glossary/#execution">execution</a> first also stops the run, and then the library undoes nothing after the refusal. A compensation whose success the journal stored before the refusal stays done.</p>
+<p>Before the compensations start, the library stops the forward work. It cancels the context of the running steps and starts no new step. Then it waits for each running step to return. A compensation that runs while a <a href="../../glossary/#sibling">sibling</a> still runs forward mixes the two directions in the journal.</p>
+<p>The library then undoes the steps along the reversed <a href="../../glossary/#flow">flow</a>. A compensation starts only after the compensations of the started steps that depend on its step end. Steps with no <a href="../../glossary/#dependency">dependency</a> between them compensate at the same time, up to the <a href="../../glossary/#concurrency-limit">concurrency limit</a>. This holds unless a step of the saga uses <a href="../../glossary/#blockall"><code>BlockAll</code></a>. <a href="../../failures-and-recovery/compensation-failures/#the-pace-of-the-compensations">The pace of the compensations</a> shows that case. A business order between two steps is a dependency in the flow. With <code>sagas.WithMaxConcurrency(1)</code>, the compensations run one at a time.</p>
+<p>If a compensation does not succeed, the run ends <a href="../../glossary/#compensation-failed">compensation failed</a>, and a person must finish the undo. <a href="../the-pivot/#how-a-run-ends">How a run ends</a> lists the four ends of a run. The level <a href="../../failures-and-recovery/">Failures and recovery</a> covers that case.</p>
+<p>The pivot and the steps after it have no compensation. <a href="../the-pivot/">The pivot</a> explains why.</p>
+<h2 id="what-new-refuses">What <code>New</code> refuses<a class="headerlink" href="#what-new-refuses" title="Permanent link">&para;</a></h2>
+<p><code>New</code> checks the whole definition and returns every problem that it finds, joined in one error. For the steps and the flow, it refuses:</p>
+<ul>
+<li>A saga with no step, and a <code>Sequence</code> or a <code>Parallel</code> with no item.</li>
+<li>A nil item in the flow, and a value that is not a pointer to a struct that embeds <code>sagas.Step</code> or <code>sagas.Pivot</code>.</li>
+<li>A step that embeds <code>sagas.Step</code> or <code>sagas.Pivot</code> with another state type.</li>
+<li>Two steps with the same name.</li>
+<li>A saga name or a step name with a character other than an ASCII letter, a digit, <code>-</code>, <code>_</code> or <code>.</code>.</li>
+<li>A saga name or a step name that starts with <code>-</code>, <code>_</code> or <code>.</code>.</li>
+<li>A method with a known name and a wrong shape.</li>
+<li>An output type with no name of its own, such as <code>string</code>.</li>
+<li>An output type that no field of the state holds, or that two fields hold.</li>
+<li>Two steps that have the same output type and can run at the same time.</li>
+<li>An unknown <code>FailurePolicy</code>.</li>
+</ul>
+<p>The pivot has rules of its own, on <a href="../the-pivot/">the pivot</a>. The state type has rules too, on <a href="../the-state/">the state</a>.</p>
+
+
+  <nav class="md-tags" >
+    
+      
+      
+      
+      
+        <a href="../../tags/#tag:compensation" class="md-tag">compensation</a>
+      
+    
+      
+      
+      
+      
+        <a href="../../tags/#tag:step" class="md-tag">step</a>
+      
+    
+  </nav>
+
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://zensical.org/" target="_blank" rel="noopener">
+      Zensical
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":[],"redirect":null,"search":"../../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":{"provider":"mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.ef37db6d.min.js"></script>
+      
+      
+    
+  </body>
+</html>
