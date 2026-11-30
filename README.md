@@ -9,7 +9,7 @@
   <img src="https://img.shields.io/github/go-mod/go-version/rilder-almeida/sagas" alt="Go version">
   <a href="https://github.com/rilder-almeida/sagas/tags"><img src="https://img.shields.io/github/v/tag/rilder-almeida/sagas?sort=semver&amp;filter=v0.*" alt="Release"></a>
   <a href="https://goreportcard.com/report/github.com/rilder-almeida/sagas"><img src="https://goreportcard.com/badge/github.com/rilder-almeida/sagas" alt="Go Report Card"></a>
-  <img src="https://img.shields.io/badge/dependencies-standard%20library%20only-brightgreen" alt="Dependencies: standard library only">
+  <img src="https://img.shields.io/badge/imports-standard%20library%20only-brightgreen" alt="Imports: standard library only">
   <a href="LICENSE.txt"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
 </p>
 
@@ -21,7 +21,7 @@ Multi-step operations across services that end in a known state, in plain Go.
 
 sagas is a Go library that runs a saga. A saga is a business operation split into steps, where each step has a compensation that undoes it. No transaction spans a write to two services. If the second write never lands, the first one stays, and the system holds a state nobody chose. A saga closes that gap without a lock.
 
-You declare each step as a Go type and the order of the steps as a flow. If a run stops before the pivot, the step at the point of no return, sagas compensates each step that finished. Past the pivot, it never undoes. It retries the remaining steps instead. Whatever it cannot settle on its own, it reports to a person, step by step. sagas runs inside your process and imports only the standard library.
+You declare each step as a Go type and the order of the steps as a flow. If a run stops before the pivot, the step at the point of no return, sagas compensates each step that started. Past the pivot, it never undoes. It retries the remaining steps instead. Whatever it cannot settle on its own, it reports to a person, step by step. sagas runs inside your process and imports only the standard library.
 
 ## Features
 
@@ -30,9 +30,9 @@ You declare each step as a Go type and the order of the steps as a flow. If a ru
 - [x] A pivot, the point of no return, after which the saga only moves forward
 - [x] Steps in order with `sagas.Sequence`, side by side with `sagas.Parallel`
 - [x] Optional steps: an `Enabled` method turns a step on or off for each run
-- [x] A retry policy for each step, and a recovery policy for its compensation
+- [x] A retry policy for each step, and a recovery policy for its compensation and for its action after the pivot
 - [x] A failure policy for a compensation that does not succeed: `Block`, `BlockAll` or `Continue`
-- [x] An idempotency key for each call, from `sagas.IdempotencyKey(ctx)`
+- [x] An idempotency key for each step, from `sagas.IdempotencyKey(ctx)`
 - [x] A journal that records each event, and a secret store that keeps `sagas:"secret"` fields out of it
 - [x] Observers that get each event through a queue
 - [x] Middleware around each call, with a `log/slog` logger included
@@ -113,7 +113,7 @@ func newSaga(accounts *store) (*sagas.Saga[account], error) {
 }
 ```
 
-`Run` returns `nil`, or a `*sagas.RunError` that says how the run ended and what is left.
+Once a run starts, `Run` returns `nil`, or a `*sagas.RunError` that says how the run ended and what is left.
 
 ```go
 	accounts := []account{

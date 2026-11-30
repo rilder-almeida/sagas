@@ -56,6 +56,7 @@ This file lists the notable changes of each release. The format follows [Keep a 
 - `sagastest.Fail`, `sagastest.Unknown` and `sagastest.Panic` panic on a nil `sagastest.FaultOption`, and on a repeated `sagastest.OnPhase` or `sagastest.OnAttempts`.
 - The package doc links the docs site and its glossary. Before, it linked the tutorial page of the repository. It also says what the library does past the pivot: it never undoes, and it retries the remaining steps.
 - The README is new. It shows the flow as a diagram, the features and short parts of the quickstart program. A toggle holds the full program. It names the limits of a saga and the cases where a saga is the wrong tool, and it links to the docs site. Before, it held the full trip program and the contract text.
+- The compatibility policy changed. Before `v1.0.0`, any release can change an exported identifier or a behavior, with no migration path. This rule includes a patch release, and this file names each change. Only a minor release can change a stored format. Before, a patch release never broke the API, and each break came with the steps to move. An old form that still worked also stayed deprecated for a time first.
 - `golangci-lint`, `actionlint`, `govulncheck` and `gorelease` run through `go tool`. Their versions are pinned in module files under `tools/`, apart from the library module. `task lint` also checks the workflows with `actionlint`.
 
 ### Removed
