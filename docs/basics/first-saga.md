@@ -10,7 +10,7 @@ tags:
 !!! info "Level: Basics"
     Before this page: [What is a saga](what-is-a-saga.md).
 
-In this tutorial, you run a program that signs up two accounts. The first sign-up completes. The second one fails, and the saga undoes the steps that ran. The program is `examples/quickstart` in the repository.
+In this tutorial, you run a program that signs up two accounts with a [saga](../glossary.md#saga). The first sign-up [completes](../glossary.md#completed). The second one fails, and the saga undoes the [steps](../glossary.md#step) that ran. The program is `examples/quickstart` in the repository.
 
 ## Run the program
 
@@ -22,11 +22,11 @@ acct-1: completed
 acct-2: compensated, pending: []
 ```
 
-The rest of this page builds that program part by part.
+The rest of this page walks through that program part by part.
 
 ## 1. A stand-in service
 
-A real saga calls outside services. This program uses one small stand-in for all of them, the `store` type. Its `put` method keeps a value under a key and returns an ID. If the key is already there, it returns the same ID and makes nothing new. It refuses each value in its `refused` list with `errNoCapacity`. Its `removeIfPresent` method deletes the entry of a key.
+A real saga calls outside services. This program uses one small stand-in for all of them, the `store` type. Its `put` method issues an ID for a key and keeps it. If the key is already there, it returns the same ID and makes nothing new. It refuses each value in its `refused` list with `errNoCapacity`. Its `removeIfPresent` method deletes the entry of a key.
 
 ??? example "The stand-in service"
 
@@ -34,7 +34,7 @@ A real saga calls outside services. This program uses one small stand-in for all
     --8<-- "examples/quickstart/quickstart.go:store"
     ```
 
-The key that each step sends is its [idempotency key](../glossary.md#idempotency-key), the same on every attempt and on the compensation. So a repeated call finds its first effect instead of making a second one.
+The key that each step sends is its [idempotency key](../glossary.md#idempotency-key), the same on every [attempt](../glossary.md#attempt) and on the [compensation](../glossary.md#compensation). So a repeated call finds its first effect instead of making a second one.
 
 ## 2. The state
 
@@ -48,7 +48,7 @@ The field tagged `sagas:"id"` holds the [execution ID](../glossary.md#execution-
 
 ## 3. The steps
 
-A [step](../glossary.md#step) is a type that embeds `sagas.Step[S, R]`, where `S` is the state and `R` the output. Its `Execute` method is the [action](../glossary.md#action). Its `Compensate` method is the [compensation](../glossary.md#compensation).
+A step is a type that embeds `sagas.Step[S, R]`, where `S` is the state and `R` the output. Its `Execute` method is the [action](../glossary.md#action). Its `Compensate` method is the compensation.
 
 ??? example "The four steps"
 
@@ -71,11 +71,11 @@ The program has four steps:
 --8<-- "examples/quickstart/quickstart.go:saga"
 ```
 
-A step without a `Name` gets the name of its type in kebab case, such as `register`.
+A step without a `Name` gets the name of its type in kebab case, lowercase words joined by hyphens: the type `fraudCheck` becomes `fraud-check`.
 
 ## 5. The runs
 
-`Run` runs one execution on a pointer to the state. For a run that completes, it returns `nil`. Any other end of a started run returns a `*sagas.RunError`. Its `Kind` names the end, and its `Pending` field lists the steps that a person must still look into.
+`Run` runs one [execution](../glossary.md#execution) on a pointer to the state. For a run that completes, it returns `nil`. Any other end of a started run returns a `*sagas.RunError`. Its `Kind` names the end, and its `Pending` field lists the steps that a person must still look into.
 
 ??? example "Two runs and their report"
 
@@ -87,6 +87,6 @@ A step without a `Name` gets the name of its type in kebab case, such as `regist
 
 For `acct-1`, each of the four steps succeeded, so the run completed.
 
-For `acct-2`, the `register` step succeeded. The `provision` step asked for the `dedicated` plan, which the server store refuses. The permanent error stopped the retries, and the step failed before the pivot. The library then ran the compensations of the started steps in reverse order: first `provision`, then `register`. Each one succeeded, so the run ended [compensated](../glossary.md#compensated) with no pending step. The `charge` step never ran, so the card was never charged.
+For `acct-2`, the `register` step succeeded. The `provision` step asked for the `dedicated` plan, which the server store refuses. The permanent error stopped the retries, and the step failed before the pivot. The library then ran the compensations of the started steps in reverse order: first `provision`, then `register`. Each one succeeded, so the run ended [compensated](../glossary.md#compensated) with no [pending](../glossary.md#pending) step. The `charge` step never ran, so the card was never charged.
 
 To learn how steps, the pivot and the state work together, go to [the core model](../core-model/index.md).
