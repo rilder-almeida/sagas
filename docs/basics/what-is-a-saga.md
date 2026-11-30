@@ -17,15 +17,15 @@ A business operation often changes several systems. A sign-up for a hosted servi
 
 A [saga](../glossary.md#saga) splits the operation into [steps](../glossary.md#step). A step that changes something can have a [compensation](../glossary.md#compensation), a method that undoes its effect in business terms. If a step fails before the [pivot](../glossary.md#pivot), the library runs the compensations of the steps that started, in reverse order.
 
-A saga is not a database transaction. No lock holds the steps together, and other readers see the effect of each step as soon as it ends. The promise is smaller. A run ends in one of four ways: every step [done](../glossary.md#completed), the part that ran [undone](../glossary.md#compensated), a [compensation that failed](../glossary.md#compensation-failed), or a run past the pivot that [stopped before the end](../glossary.md#incomplete). The last two wait for a person.
+A saga is not a database transaction. No lock holds the steps together, and other readers see the effect of each step as soon as it ends. The promise is smaller. A run ends in one of four ways. Every step is [done](../glossary.md#completed), or the part that ran is [undone](../glossary.md#compensated). Otherwise a [compensation failed](../glossary.md#compensation-failed), or the run [stopped at or after the pivot, before the end](../glossary.md#incomplete). The last two wait for a person. The [result](../glossary.md#result) of `Run` also covers two rare cases: the [journal](../glossary.md#journal) did not record the end, or another call owns the [execution](../glossary.md#execution).
 
 ## The pivot
 
-The pivot is the point of no return, one step that applies whole or not at all. Before it, a failure undoes the steps that ran. If the pivot itself fails, it did not apply, so the library undoes the steps before it too. After the pivot succeeds, the library never undoes anything. It retries the remaining steps. If they still fail, the run stops incomplete for a person to finish.
+The pivot is the point of no return, one step that applies whole or not at all. Before it, a step that [fails](../glossary.md#failure) or ends [unknown](../glossary.md#unknown) undoes the steps that ran. If the pivot itself fails, it did not apply, so the library undoes the steps before it too. After the pivot succeeds, the library never undoes anything. It retries the remaining steps. If they still fail, the run stops incomplete for a person to finish.
 
 ## The promise holds while the process lives
 
-The library keeps this promise while the process that runs the saga lives. If the process dies in the middle of a run, the [execution](../glossary.md#execution) stays half done, and the library does not resume it. The [journal](../glossary.md#journal), the record of what a run intends and did, then shows a person what remains. This works only with a journal that keeps its [events](../glossary.md#event) outside the process. The default journal lives in memory and ends with the process.
+The library keeps this promise while the process that runs the saga lives. If the process dies in the middle of a run, the execution stays half done, and the library does not resume it. The journal, the record of what a run intends and did, then shows a person what remains. This works only with a journal that keeps its [events](../glossary.md#event) outside the process. The default journal lives in memory and ends with the process.
 
 ## The shape of the library
 
@@ -46,7 +46,7 @@ Every enum of the package is a string type whose value is its own lowercase text
 The design follows these papers and articles:
 
 - Garcia-Molina and Salem, ["Sagas"](https://www.cs.cornell.edu/andru/cs711/2002fa/reading/sagas.pdf) (1987), introduce the saga and its compensations.
-- McCaffrey, Kingsbury and Narula, ["Distributed sagas"](https://github.com/aphyr/dist-sagas/blob/master/sagas.pdf) (2016), treat the [unknown](../glossary.md#unknown) outcome of a call as a normal case.
+- McCaffrey, Kingsbury and Narula, ["Distributed sagas"](https://github.com/aphyr/dist-sagas/blob/master/sagas.pdf) (2016), treat the unknown [outcome](../glossary.md#outcome) of a call as a normal case.
 - Sookocheff, ["Fault tolerance and data consistency using distributed sagas"](https://sookocheff.com/post/architecture/fault-tolerance-and-data-consistency-using-distributed-sagas/) (2018), describes the pattern for services.
 - Mehrotra, Rastogi, Silberschatz and Korth, ["A transaction model for multidatabase systems"](https://doi.org/10.1109/ICDCS.1992.235055) (1992), give the terms compensatable, retriable and pivot.
 
