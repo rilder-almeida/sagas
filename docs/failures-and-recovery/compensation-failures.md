@@ -20,6 +20,7 @@ A compensation does not succeed in each of these cases:
 - The end of the [grace period](../glossary.md#grace-period) cuts it, before it begins or while it runs. A cut while it runs counts as unknown. [The grace period](grace-period.md) shows it.
 - The [journal](../glossary.md#journal) or the secret store does not store the [event](../glossary.md#event) of its start. Or it does not store the event of its end, unless a [resend](../glossary.md#resend) of that same event succeeds right after.
 - Its output does not encode, so the library cannot [commit](../glossary.md#commit) it.
+- The [state](../glossary.md#state) does not copy before its call, so the compensation does not run.
 
 The library gives the same answer in each case. A refusal because another [writer](../glossary.md#writer) appended first is not one of these cases: the run then stops, and no policy applies.
 
