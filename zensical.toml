@@ -23,6 +23,10 @@ nav = [
   ] },
   { "Core model" = [
     "core-model/index.md",
+    { "Book a trip" = "core-model/book-a-trip.md" },
+    { "Steps and compensations" = "core-model/steps-and-compensations.md" },
+    { "The pivot" = "core-model/the-pivot.md" },
+    { "Idempotency" = "core-model/idempotency.md" },
   ] },
   { "Failures and recovery" = [
     "failures-and-recovery/index.md",
