@@ -65,7 +65,7 @@ The module requires Go 1.27, and CI runs on Go 1.27. The rules of the state use 
 
 ## The API report
 
-`task api` runs `gorelease` against the newest tag of the form `vX.Y.Z`. The old tags, such as `v.0.0.11a`, do not have that form, so the task skips them. Before `v1.0.0`, the task reports each change and exits 0, also for a breaking change. A minor release can break the API before `v1.0.0`, and `CHANGELOG.md` lists each break.
+`task api` runs `gorelease` against the newest tag of the form `vX.Y.Z`. The old tags, such as `v.0.0.11a`, do not have that form, so the task skips them. Before `v1.0.0`, the task reports each change and exits 0, also for a breaking change. Before `v1.0.0`, any release can break the API, a patch release never changes a stored format, and `CHANGELOG.md` names each change. [Compatibility](docs/journal-and-operations/compatibility.md) gives the rules.
 
 ## Go module dependencies
 

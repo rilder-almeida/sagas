@@ -13,9 +13,10 @@ This page tells you what each release of the library can change. It also explain
 
 ## What each release can change
 
-Before `v1.0.0`, the library gives no compatibility guarantee:
+Before `v1.0.0`, the library gives no compatibility guarantee, with one exception for the stored format:
 
-- Any release, a patch release included, can change an exported identifier, a behavior or a stored format.
+- Any release, a patch release included, can change an exported identifier or a behavior.
+- A minor release can also change a stored format. A patch release never changes a stored format.
 - A release gives no migration path for such a change.
 - `CHANGELOG.md` names each change.
 
@@ -37,7 +38,7 @@ The text of `Mermaid`, of each `Error()` message and of extra log fields is not 
 
 ## The version on each event
 
-Each event carries in `Version` the semantic version of the package that wrote it. The library sets it from `sagas.EventVersion`, now `v0.2.0`. `sagas.CheckEvent` accepts a version with the same `0.minor` before `v1.0.0`, and the same major version from `v1.0.0` on. `CheckEvent` refuses each other version, and an empty one, with an error that wraps `sagas.ErrInvalidEvent`.
+Each event carries in `Version` the semantic version of the package that wrote it. The library sets it from `sagas.EventVersion`, now `v0.2.0`. `sagas.CheckEvent` accepts a version with the same `0.minor` before `v1.0.0`, and the same major version from `v1.0.0` on. A patch release never changes a stored format, so `CheckEvent` does not compare the patch number. `CheckEvent` refuses each other version, and an empty one, with an error that wraps `sagas.ErrInvalidEvent`.
 
 A journal refuses an event that `CheckEvent` refuses. Your own reader calls `CheckEvent` on an event before it reads any other field. So a reader never reads a missing field of an unfamiliar format as a zero value.
 
