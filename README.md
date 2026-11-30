@@ -1,33 +1,151 @@
+<p align="center">
+  <img src="docs/assets/saga-flow.svg" alt="The signup saga: register, provision, then the pivot charge, then welcome" width="100%">
+</p>
+
+<p align="center">
+  <a href="https://pkg.go.dev/github.com/rilder-almeida/sagas"><img src="https://pkg.go.dev/badge/github.com/rilder-almeida/sagas.svg" alt="Go Reference"></a>
+  <a href="https://github.com/rilder-almeida/sagas/actions/workflows/ci.yml"><img src="https://github.com/rilder-almeida/sagas/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/rilder-almeida/sagas/actions/workflows/docs.yml"><img src="https://github.com/rilder-almeida/sagas/actions/workflows/docs.yml/badge.svg" alt="Docs"></a>
+  <img src="https://img.shields.io/github/go-mod/go-version/rilder-almeida/sagas" alt="Go version">
+  <a href="https://github.com/rilder-almeida/sagas/tags"><img src="https://img.shields.io/github/v/tag/rilder-almeida/sagas?sort=semver&amp;filter=v0.*" alt="Release"></a>
+  <a href="https://goreportcard.com/report/github.com/rilder-almeida/sagas"><img src="https://goreportcard.com/badge/github.com/rilder-almeida/sagas" alt="Go Report Card"></a>
+  <img src="https://img.shields.io/badge/dependencies-standard%20library%20only-brightgreen" alt="Dependencies: standard library only">
+  <a href="LICENSE.txt"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
+</p>
+
 # sagas
 
-A business operation often changes several services, such as an airline, a hotel and a bank, and no single transaction covers them all. This Go library runs such an operation as a saga: either every step completes, or the library undoes the part that ran. Past the pivot, the step at the point of no return, the saga finishes instead.
+Multi-step operations across services that end in a known state, in plain Go.
 
-[![Go Reference](https://pkg.go.dev/badge/github.com/rilder-almeida/sagas.svg)](https://pkg.go.dev/github.com/rilder-almeida/sagas)
+## What is sagas?
+
+sagas is a Go library that runs a saga. A saga is a business operation split into steps, where each step has a compensation that undoes it. No transaction spans a write to two services. If the second write never lands, the first one stays, and the system holds a state nobody chose. A saga closes that gap without a lock.
+
+You declare each step as a Go type and the order of the steps as a flow. If a run stops before the pivot, the step at the point of no return, sagas compensates each step that finished. Past the pivot, it never undoes. It retries the remaining steps instead. Whatever it cannot settle on its own, it reports to a person, step by step. sagas runs inside your process and imports only the standard library.
+
+## Features
+
+- [x] Runs in your process and imports only the standard library
+- [x] Each step is a Go type: `Execute` does the work, `Compensate` undoes it
+- [x] A pivot, the point of no return, after which the saga only moves forward
+- [x] Steps in order with `sagas.Sequence`, side by side with `sagas.Parallel`
+- [x] Optional steps: an `Enabled` method turns a step on or off for each run
+- [x] A retry policy for each step, and a recovery policy for its compensation
+- [x] A failure policy for a compensation that does not succeed: `Block`, `BlockAll` or `Continue`
+- [x] An idempotency key for each call, from `sagas.IdempotencyKey(ctx)`
+- [x] A journal that records each event, and a secret store that keeps `sagas:"secret"` fields out of it
+- [x] Observers that get each event through a queue
+- [x] Middleware around each call, with a `log/slog` logger included
+- [x] A limit on how many calls of one run go at once
+- [x] A Mermaid diagram of the flow
+- [x] Test suites in `sagastest` for your saga, your journal and your secret store
 
 ## Install
 
-The library needs Go 1.27 or later. The core package imports only the standard library.
+sagas needs Go 1.27 or later.
 
 ```sh
 go get github.com/rilder-almeida/sagas
 ```
 
-## Quick start
+## Quick look
 
-This program books two trips. Each trip has four steps: a flight, a hotel, a charge on the card and an email. A step is a type that embeds `sagas.Step`. Its methods are its behavior:
+The state is a plain struct. The `sagas:"id"` tag names each execution.
 
-- `Execute` is the action, the work that the step does.
-- `Compensate` is the compensation. It undoes the action in business terms.
-- `Pivot` marks the pivot, the step at the point of no return. After the pivot succeeds, the saga only moves forward.
+```go
+type account struct {
+	ID        string `sagas:"id"`
+	Email     string
+	Plan      string
+	AccountID accountID
+	ServerID  serverID
+	ChargeID  chargeID
+	MailID    mailID
+}
+```
 
-Two small in-memory types stand in for the outside services:
+A step is a Go type. `Execute` does the work, and `Compensate` undoes it.
 
-- `bookings` stands in for the airline and for the hotels. `Book` books a city, and `Cancel` cancels a booking.
-- `checkout` stands in for the bank and for the mail. `Charge` charges an amount on the card, and `Send` sends the email about the trip.
+```go
+type register struct {
+	sagas.Step[account, accountID]
 
-Each step sends `sagas.IdempotencyKey(ctx)` with each call. This idempotency key is the same on each call of the step and on the call of its compensation. Both types do the work of a key only once, so a repeated call changes nothing. `Cancel` answers "not found" for a key that `bookings` never booked. `Book` refuses a key that `bookings` already canceled. Thus an action that arrives after its compensation changes nothing (see [Handle the three compensation cases](#handle-the-three-compensation-cases)).
+	accounts *store
+}
 
-The [glossary](docs/glossary.md) defines every term of the library. Put this code in `main.go` of a new module:
+func (r *register) Execute(ctx context.Context, a account) (accountID, error) {
+	id, err := r.accounts.put(ctx, sagas.IdempotencyKey(ctx), a.Email)
+
+	return accountID(id), err
+}
+
+func (r *register) Compensate(ctx context.Context, _ account) error {
+	return r.accounts.removeIfPresent(ctx, sagas.IdempotencyKey(ctx))
+}
+```
+
+The pivot embeds `sagas.Pivot` and has no compensation.
+
+```go
+type charge struct {
+	sagas.Pivot[account, chargeID]
+
+	payments *store
+}
+
+func (c *charge) Execute(ctx context.Context, a account) (chargeID, error) {
+	id, err := c.payments.put(ctx, sagas.IdempotencyKey(ctx), a.Plan)
+
+	return chargeID(id), err
+}
+```
+
+`New` checks the flow once, and the saga runs many times.
+
+```go
+func newSaga(accounts *store) (*sagas.Saga[account], error) {
+	return sagas.New[account]("signup", sagas.Sequence(
+		&register{accounts: accounts},
+		&provision{servers: newStore("SRV", "dedicated")},
+		&charge{payments: newStore("PAY")},
+		&welcome{mails: newStore("MAIL")},
+	))
+}
+```
+
+`Run` returns nil, or a `*sagas.RunError` that says how the run ended and what is left.
+
+```go
+	accounts := []account{
+		{ID: "acct-1", Email: "ana@example.com", Plan: "basic"},
+		{ID: "acct-2", Email: "bia@example.com", Plan: "dedicated"},
+	}
+
+	for i := range accounts {
+		if reportErr := report(w, accounts[i].ID, saga.Run(context.Background(), &accounts[i])); reportErr != nil {
+			return reportErr
+		}
+	}
+```
+
+```text
+acct-1: completed
+acct-2: compensated, pending: []
+```
+
+A run ends in one of four ways, and [How a run ends](https://rilder-almeida.github.io/sagas/latest/core-model/the-pivot/#how-a-run-ends) lists them.
+
+<details>
+<summary>The full program</summary>
+
+```go
+// Command quickstart signs up two accounts, one that completes and one that is compensated.
+package main
+
+import "os"
+
+func main() { os.Exit(execute(os.Stdout, os.Stderr)) }
+```
 
 ```go
 package main
@@ -36,234 +154,166 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
+	"io"
+	"slices"
 	"sync"
 
 	"github.com/rilder-almeida/sagas"
 )
 
 const (
-	cardLimit  = 1000
-	lisbonFare = 800
-	portoFare  = 600
+	exitFailure      = 1
+	exitWriteFailure = 2
 )
 
-var (
-	errNoRooms   = errors.New("no rooms")
-	errNotFound  = errors.New("no booking for this key")
-	errCanceled  = errors.New("booking key already canceled")
-	errOverLimit = errors.New("charge over the card limit")
-)
+var errNoCapacity = errors.New("no capacity for this plan")
 
-type bookings struct {
-	mu       sync.Mutex
-	full     map[string]bool
-	booked   map[string]bool
-	canceled map[string]bool
-}
-
-func newBookings(full ...string) *bookings {
-	b := &bookings{full: map[string]bool{}, booked: map[string]bool{}, canceled: map[string]bool{}}
-	for _, city := range full {
-		b.full[city] = true
-	}
-
-	return b
-}
-
-func (b *bookings) Book(ctx context.Context, key, city string) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-
-	b.mu.Lock()
-	defer b.mu.Unlock()
-
-	switch {
-	case b.canceled[key]:
-		return fmt.Errorf("%w: %s", errCanceled, key)
-	case b.full[city]:
-		return fmt.Errorf("%w in %s", errNoRooms, city)
-	}
-
-	b.booked[key] = true
-
-	return nil
-}
-
-func (b *bookings) Cancel(ctx context.Context, key string) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-
-	b.mu.Lock()
-	defer b.mu.Unlock()
-
-	b.canceled[key] = true
-	if !b.booked[key] {
-		return fmt.Errorf("%w: %s", errNotFound, key)
-	}
-
-	delete(b.booked, key)
-
-	return nil
-}
-
-type checkout struct {
+type store struct {
 	mu      sync.Mutex
-	charged map[string]int
-	sent    map[string]string
+	prefix  string
+	refused []string
+	byKey   map[string]string
+	issued  int
 }
 
-func newCheckout() *checkout {
-	return &checkout{charged: map[string]int{}, sent: map[string]string{}}
+func newStore(prefix string, refused ...string) *store {
+	return &store{prefix: prefix, refused: refused, byKey: map[string]string{}}
 }
 
-func (c *checkout) Charge(ctx context.Context, key string, amount int) error {
+func (s *store) put(ctx context.Context, key, value string) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if id, ok := s.byKey[key]; ok {
+		return id, nil
+	}
+
+	if slices.Contains(s.refused, value) {
+		return "", fmt.Errorf("%w: %s", errNoCapacity, value)
+	}
+
+	s.issued++
+	id := fmt.Sprintf("%s-%d", s.prefix, s.issued)
+	s.byKey[key] = id
+
+	return id, nil
+}
+
+func (s *store) removeIfPresent(ctx context.Context, key string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
 
-	if _, done := c.charged[key]; done {
-		return nil
-	}
-
-	if amount > cardLimit {
-		return fmt.Errorf("%w: %d above %d", errOverLimit, amount, cardLimit)
-	}
-
-	c.charged[key] = amount
+	delete(s.byKey, key)
 
 	return nil
 }
 
-func (c *checkout) Send(ctx context.Context, key, address string) error {
-	if err := ctx.Err(); err != nil {
-		return err
+type (
+	accountID string
+	serverID  string
+	chargeID  string
+	mailID    string
+)
+
+type account struct {
+	ID        string `sagas:"id"`
+	Email     string
+	Plan      string
+	AccountID accountID
+	ServerID  serverID
+	ChargeID  chargeID
+	MailID    mailID
+}
+
+type register struct {
+	sagas.Step[account, accountID]
+
+	accounts *store
+}
+
+func (r *register) Execute(ctx context.Context, a account) (accountID, error) {
+	id, err := r.accounts.put(ctx, sagas.IdempotencyKey(ctx), a.Email)
+
+	return accountID(id), err
+}
+
+func (r *register) Compensate(ctx context.Context, _ account) error {
+	return r.accounts.removeIfPresent(ctx, sagas.IdempotencyKey(ctx))
+}
+
+type provision struct {
+	sagas.Step[account, serverID]
+
+	servers *store
+}
+
+func (p *provision) Execute(ctx context.Context, a account) (serverID, error) {
+	id, err := p.servers.put(ctx, sagas.IdempotencyKey(ctx), a.Plan)
+	if errors.Is(err, errNoCapacity) {
+		return "", sagas.Permanent(err)
 	}
 
-	c.mu.Lock()
-	defer c.mu.Unlock()
-
-	if _, done := c.sent[key]; !done {
-		c.sent[key] = address
-	}
-
-	return nil
+	return serverID(id), err
 }
 
-type trip struct {
-	ID     string
-	City   string
-	Amount int
-	Email  string
-}
-
-func (t *trip) ExecutionID() string { return t.ID }
-
-type flight struct {
-	sagas.Step
-
-	airline *bookings
-}
-
-func (f *flight) Execute(ctx context.Context, t *trip) error {
-	err := f.airline.Book(ctx, sagas.IdempotencyKey(ctx), t.City)
-	if errors.Is(err, errNoRooms) || errors.Is(err, errCanceled) {
-		return sagas.Permanent(err)
-	}
-
-	return err
-}
-
-func (f *flight) Compensate(ctx context.Context, _ *trip) error {
-	err := f.airline.Cancel(ctx, sagas.IdempotencyKey(ctx))
-	if errors.Is(err, errNotFound) {
-		return nil
-	}
-
-	return err
-}
-
-type hotel struct {
-	sagas.Step
-
-	hotels *bookings
-}
-
-func (h *hotel) Execute(ctx context.Context, t *trip) error {
-	err := h.hotels.Book(ctx, sagas.IdempotencyKey(ctx), t.City)
-	if errors.Is(err, errNoRooms) || errors.Is(err, errCanceled) {
-		return sagas.Permanent(err)
-	}
-
-	return err
-}
-
-func (h *hotel) Compensate(ctx context.Context, _ *trip) error {
-	err := h.hotels.Cancel(ctx, sagas.IdempotencyKey(ctx))
-	if errors.Is(err, errNotFound) {
-		return nil
-	}
-
-	return err
+func (p *provision) Compensate(ctx context.Context, _ account) error {
+	return p.servers.removeIfPresent(ctx, sagas.IdempotencyKey(ctx))
 }
 
 type charge struct {
-	sagas.Step
+	sagas.Pivot[account, chargeID]
 
-	checkout *checkout
+	payments *store
 }
 
-func (c *charge) Pivot(ctx context.Context, t *trip) error {
-	err := c.checkout.Charge(ctx, sagas.IdempotencyKey(ctx), t.Amount)
-	if errors.Is(err, errOverLimit) {
-		return sagas.Permanent(err)
-	}
+func (c *charge) Execute(ctx context.Context, a account) (chargeID, error) {
+	id, err := c.payments.put(ctx, sagas.IdempotencyKey(ctx), a.Plan)
 
-	return err
+	return chargeID(id), err
 }
 
-type email struct {
-	sagas.Step
+type welcome struct {
+	sagas.Step[account, mailID]
 
-	checkout *checkout
+	mails *store
 }
 
-func (e *email) Execute(ctx context.Context, t *trip) error {
-	return e.checkout.Send(ctx, sagas.IdempotencyKey(ctx), t.Email)
+func (w *welcome) Execute(ctx context.Context, a account) (mailID, error) {
+	id, err := w.mails.put(ctx, sagas.IdempotencyKey(ctx), a.Email)
+
+	return mailID(id), err
 }
 
-func main() {
-	if err := run(); err != nil {
-		log.Fatal(err)
-	}
+func newSaga(accounts *store) (*sagas.Saga[account], error) {
+	return sagas.New[account]("signup", sagas.Sequence(
+		&register{accounts: accounts},
+		&provision{servers: newStore("SRV", "dedicated")},
+		&charge{payments: newStore("PAY")},
+		&welcome{mails: newStore("MAIL")},
+	))
 }
 
-func run() error {
-	desk := newCheckout()
-	flow := sagas.Sequence(
-		&flight{airline: newBookings()},
-		&hotel{hotels: newBookings("Porto")},
-		&charge{checkout: desk},
-		&email{checkout: desk},
-	)
-
-	saga, err := sagas.New[trip]("trip", flow)
+func run(w io.Writer) error {
+	saga, err := newSaga(newStore("ACC"))
 	if err != nil {
 		return err
 	}
 
-	trips := []*trip{
-		{ID: "trip-42", City: "Lisbon", Amount: lisbonFare, Email: "ana@example.com"},
-		{ID: "trip-43", City: "Porto", Amount: portoFare, Email: "bia@example.com"},
+	accounts := []account{
+		{ID: "acct-1", Email: "ana@example.com", Plan: "basic"},
+		{ID: "acct-2", Email: "bia@example.com", Plan: "dedicated"},
 	}
 
-	for _, t := range trips {
-		if reportErr := report(t.ID, saga.Run(context.Background(), t)); reportErr != nil {
+	for i := range accounts {
+		if reportErr := report(w, accounts[i].ID, saga.Run(context.Background(), &accounts[i])); reportErr != nil {
 			return reportErr
 		}
 	}
@@ -271,193 +321,82 @@ func run() error {
 	return nil
 }
 
-func report(id string, runErr error) error {
+func report(w io.Writer, id string, runErr error) error {
 	var failed *sagas.RunError
 
 	switch {
 	case runErr == nil:
-		_, err := fmt.Printf("%s: completed\n", id)
+		_, err := fmt.Fprintf(w, "%s: completed\n", id)
 
 		return err
 	case errors.As(runErr, &failed):
-		_, err := fmt.Printf("%s: %s, pending: %v\n", id, failed.Kind.Name(), failed.Pending)
+		_, err := fmt.Fprintf(w, "%s: %s, pending: %v\n", id, failed.Kind.Name(), failed.Pending)
 
 		return err
 	default:
 		return runErr
 	}
 }
-```
 
-Run it:
-
-```sh
-go run .
-```
-
-The program prints this output:
-
-```text
-trip-42: completed
-trip-43: compensated, pending: []
-```
-
-The hotel in Porto has no rooms, so the second trip fails at the hotel step. The hotel step wraps that error in `sagas.Permanent`. A [permanent error](docs/glossary.md) stops the retries at once, so the library does not ask again for a room in a full city.
-
-The library then runs the compensations of the hotel and the flight. The airline cancels the flight. The hotels never booked the key and answer "not found", and the hotel compensation treats that answer as success. The run ends compensated. No step is pending, so nobody has to finish anything by hand.
-
-The output does not show the other refusals. The flight and the hotel both mark a full city and a canceled key permanent. A full city stays full, and a key that `bookings` canceled stays canceled on each later attempt. The charge step treats a charge over the card limit the same way.
-
-`sagas.Sequence` puts the steps in order and returns a `Flow`. `sagas.New` checks the flow and returns a saga that you run many times. An execution is one run of the saga over one state value. The `ExecutionID` method gives each execution a business name, so a repeated request keeps its name. `Run` returns nil for a completed run and a `*sagas.RunError` for any other end of a run that began. An error that stops the run before it begins, such as `ErrInvalidRun`, returns as it is.
-
-The full trip program in [`examples/trip`](examples/trip) calls simulated services for the airline, the hotels, the payments and the mail. Run it with `go run ./examples/trip`. The [tutorial](docs/tutorial/book-a-trip.md) builds that program step by step.
-
-## The guarantees
-
-A saga is not a database transaction. No lock holds the steps together, and other readers see the effect of each step as soon as it ends. The library makes smaller promises instead.
-
-### All or nothing, up to the pivot
-
-When a run ends, either every step is done or the library undoes the part that ran. Past the pivot, the saga finishes instead, as the next section explains. The library compensates every started step that has a compensation, also a step whose call failed or timed out. Such a call can still change something outside. Before it compensates, the library stops the running steps and waits for them. The compensations then run in the reverse order of the flow. Steps that ran in parallel compensate in parallel.
-
-### The pivot
-
-You cannot undo some steps, such as a payment that left the bank. The pivot is such a step. Its call applies whole or not at all. An unknown outcome means that a call timed out, stopped on a cancel or panicked, so nobody knows whether its effect happened. The pivot splits the saga into two zones:
-
-- The compensable zone holds the steps before the pivot. A failure or an unknown outcome there undoes them.
-- The forward-only zone holds the steps after the pivot. A failure or an unknown outcome there never undoes anything.
-
-A failed pivot did not apply, so the library undoes the compensable zone. The library retries an unknown pivot with the same key and never undoes it. When the attempts run out, the run ends `ErrIncomplete`, and a person must finish the run. The pivot is then pending. A saga with no pivot has only the compensable zone. `New` rejects a flow that breaks a pivot rule, so the error comes before the first run.
-
-### At least once
-
-The library calls each action and each compensation at least once, and sometimes twice. A retry after a timeout repeats a call, for example. The library cannot know whether the first call changed anything outside.
-
-The journal is the append-only record of what an execution intends and did. The library writes the intent of each call to the journal before the call runs. If the journal cannot write, the call does not run.
-
-### The run contract
-
-These rules describe how a run ends. The [guarantees page](docs/explanation/guarantees.md) explains each rule and the reason behind it.
-
-- Each step has a retry policy, `Step.Retry`. The default is three attempts with jitter, a random change to each delay. The same policy governs the compensation of the step. Under `sagas.NoRetry()`, the compensation also gets one attempt. For a more persistent compensation, raise `Retry.Attempts`.
-- The caller's context bounds the recovery. Recovery is the work that follows a failure, an unknown outcome, a cancel or a failed journal write. When the caller's context ends, the grace period starts. The grace period is the time that recovery gets after that end. `sagas.WithRecoveryTimeout(d)`, passed to `New`, sets its length. The default is five minutes.
-- A call that returns after the grace period ends can miss the journal. It still shows in the error of `Run`.
-- `RunError.Steps` holds one `*sagas.Error` for each action or compensation that did not succeed, in order. One step can appear twice: once for its action and once for its compensation.
-- `RunError.Pending` lists the steps that a person must still finish, undo or look into. The journal is the durable source. `Pending` can owe more than the journal, never less. One case departs from this, and here the journal owes more. After a failed journal write, the library sends the same event again. This resend can record the intent of a step that never ran. The library then writes a failure for that step. If that write fails too, the journal lists the step as unknown. The journal then lists the step as pending, unless the step is in the compensable zone and has no compensation. Thus an unknown pivot is pending in the journal too. Here the error of `Run` is the accurate source, because the journal shows a step that never ran. A later compensation of such a step runs on nothing, and the first compensation case below covers it. Before you retry an unknown pivot from the journal, read the error of `Run`.
-- After `ErrConcurrentWriter`, another `Run` call owns the execution. `Pending` then informs you, and it is not a list of work to do.
-- A step's own error can carry `context.Canceled`. To learn whether your caller canceled, test your own `ctx.Err()` or `errors.Is(err, sagas.ErrGraceEnded)`.
-- `context.Canceled` is one value. The library cannot tell a journal's own internal cancel apart from the end of the grace period.
-- `Step.CompensationFailure` sets the policy for a failed compensation. `CompensationBlock`, the default, stops each compensation that waits on the failed one. `CompensationHalt` stops every remaining compensation. `CompensationContinue` goes on with the rest. It can leave an earlier step undone while a later step stays done, a departure from the original 1987 saga paper (see [Papers](#papers)). Each policy ends the run `ErrCompensationFailed`, and a person finishes the undo of the failed step. With `CompensationBlock` and `CompensationHalt`, the person also runs the compensations that the policy stopped.
-
-## Your part of the contract
-
-The library asks three things of each step that you write.
-
-### Honor the context and be idempotent
-
-Every action and every compensation honors its context and is idempotent. An idempotent call that runs twice has the same effect as a call that runs once. In a step method, `sagas.IdempotencyKey(ctx)` returns the idempotency key: the execution ID, a slash and the step name. The key is the same on every attempt and on the compensation. Send it to the outside service, so that the service can recognize a repeat. This step of [`examples/trip`](examples/trip/trip.go) does that:
-
-```go
-func (c *charge) Pivot(ctx context.Context, t *trip) error {
-	id, err := c.payments.Charge(ctx, sagas.IdempotencyKey(ctx), t.Amount)
-	if errors.Is(err, errOverLimit) {
-		return sagas.Permanent(err)
+func execute(stdout, stderr io.Writer) int {
+	err := run(stdout)
+	if err == nil {
+		return 0
 	}
 
-	if err != nil {
-		return err
+	if _, writeErr := fmt.Fprintln(stderr, err); writeErr != nil {
+		return exitWriteFailure
 	}
 
-	t.ChargeID = id
-
-	return nil
+	return exitFailure
 }
 ```
 
-The key holds the execution ID. If the state has an `ExecutionID() string` method, the ID comes from it. Otherwise the library draws a random ID, and a repeated request looks like a new execution.
+</details>
 
-### Handle the three compensation cases
+The program is in [`examples/quickstart`](examples/quickstart), and `go run ./examples/quickstart` runs it from the root of the repository.
 
-Each compensation must be correct in three cases. Each case can happen in production.
+## Where sagas hurt
 
-1. The action never applied. The call failed or timed out before it changed anything. The compensation does nothing and returns nil. If the outside service answers "not found", the compensation treats that answer as success.
-2. The compensation runs twice. The second run has the same effect as the first.
-3. The action lands late, after its compensation. Usually the service refuses an action whose key it already canceled.
+### An undo that does not succeed
 
-The [`sagastest`](https://pkg.go.dev/github.com/rilder-almeida/sagas/sagastest) package injects each case into your own saga. The how-to guide [How to test a saga](docs/how-to/test-a-saga.md) shows the steps.
+A compensation can also not succeed, and then the system holds half an undo. sagas stops that part of the undo and ends the run compensation failed, with the steps a person must finish. The failure policy of each step sets how far the stop reaches: `Block`, `BlockAll` or `Continue`. No policy cancels a compensation that already runs. See [Compensation failures](https://rilder-almeida.github.io/sagas/latest/failures-and-recovery/compensation-failures/).
 
-### Keep the state plain
+### Other runs see each step
 
-All steps share one state value. The library copies it for each attempt, and it commits the changes of a successful attempt at once. It copies the state through its JSON encoding, so the state is a closed set of plain types. A state is a struct, and its fields can be:
+A saga holds no lock, so a lost update, a dirty read and a fuzzy read can happen between runs. sagas keeps the steps of one run apart, and [Isolation](https://rilder-almeida.github.io/sagas/latest/core-model/isolation/) shows how to write a countermeasure for each anomaly with steps.
 
-- `bool`, integers other than `uintptr`, `float32`, `float64` and `string`
-- structs with exported fields, with no embedded field and no tag
-- arrays and slices
-- maps with `string` or integer keys
-- pointers that do not point at a pointer, a slice or a map
+### A process that dies mid-run
 
-No type defines its own encoding, and `time.Duration` and `jsontext.Value` are not allowed either. Store a time as an `int64` of Unix nanoseconds or as an RFC 3339 `string`. Store a duration as an `int64` of nanoseconds.
+The undo needs the process that runs it. If the process dies, the execution stays half done, and sagas does not resume it. A journal that keeps its events outside the process shows a person what remains. See [The journal](https://rilder-almeida.github.io/sagas/latest/journal-and-operations/the-journal/).
 
-`New` rejects a state type that breaks a rule, and the error names the field and the rule. Two more facts follow from the copy:
+## When not to use a saga
 
-- Two pointers to one object become two objects.
-- A value that the encoding cannot handle fails the commit with `ErrInvalidState`. Examples are NaN, positive or negative infinity, a pointer cycle and a `string` with invalid UTF-8.
+- All the data sits in one database. Its transaction gives you more, at a lower cost.
+- You need every reader to see the operation done or not started, never half done.
+- The operation must continue by itself after the process dies.
 
-## The flow as a diagram
+## Your part
 
-`Mermaid()` draws a saga as a flowchart in [Mermaid](https://mermaid.js.org), a text format for diagrams that GitHub renders. The pivot is a hexagon, and a dashed border marks the forward-only zone. This is the output for the trip saga:
+sagas asks three things of the code that you write.
 
-```mermaid
-flowchart TD
-    s0["flight"]
-    s1["hotel"]
-    s2{{"charge"}}
-    s3["email"]
-    s0 --> s1
-    s1 --> s2
-    s2 --> s3
-    classDef forwardOnly stroke-dasharray: 5 5
-    class s3 forwardOnly
-```
+- Honor the context. Each call gets a context with a deadline. When the context ends, the call returns.
+- Be idempotent. Send `sagas.IdempotencyKey(ctx)` with each call. The key joins the saga name, the execution ID and the step name with "/". It is the same on every attempt and on the compensation, so the service can spot a repeat and find what to undo. See [Idempotency](https://rilder-almeida.github.io/sagas/latest/core-model/idempotency/).
+- Keep the state plain. The state is a struct of plain data that sagas copies through `encoding/json/v2`. A client or a function goes into a field of the step, never into the state. `New` refuses a state type that breaks a rule and names the field. See [The state](https://rilder-almeida.github.io/sagas/latest/core-model/the-state/).
 
 ## Compatibility
 
-These rules say what each kind of release can change, starting at `v0.1.0`. Before `v1.0.0`, a minor release can break the API, and the changelog lists each break. The last paragraph of this section says what changes at `v1.0.0`. The rules are:
-
-- A patch release, such as `v0.1.1`, never breaks the Go API, a stored format or a documented behavior.
-- A minor release before `v1.0.0`, such as `v0.2.0`, can break. Each break gets an entry under `### Breaking` in the [changelog](CHANGELOG.md). The entry names the old form, the new form and the steps to move from one to the other.
-- If the old form can keep working, it stays for a time first. Its godoc then starts a paragraph with `Deprecated:` and names the new form. A later minor release removes it, with a `### Breaking` entry.
-- A stored format changes only together with a higher `sagas.EventVersion`. A stored format is data that a journal keeps and a reader reads later. These are the stored formats:
-  - The fields of `Event` and the meaning of each field.
-  - The text values of `EventKind`, `Zone`, `Status`, `Phase` and `CompensationFailurePolicy`.
-  - The name of each `KindError`.
-  - The format of the idempotency key.
-  - The rule for the names of a saga, a step and an execution.
-  - The rules that encode the state.
-- The text of `Mermaid`, of each `Error()` message and of extra log fields is not part of the contract. Do not parse it.
-
-`v1.0.0` comes after a later set of releases that adds durable journals, resume and messaging. From `v1.0.0` on, a break needs a new module path that ends in `/v2`.
+Before `v1.0.0`, sagas gives no compatibility guarantee. Any release can change an exported identifier or a behavior, with no migration path, and [`CHANGELOG.md`](CHANGELOG.md) names each change. Only a minor release can change a stored format, such as the fields of a journal event. Each event carries the version of the package that wrote it, so a reader refuses an event of another minor release. See [Compatibility](https://rilder-almeida.github.io/sagas/latest/journal-and-operations/compatibility/).
 
 ## Documentation
 
-- [Tutorial: book a trip with a saga](docs/tutorial/book-a-trip.md) builds the trip program and breaks it on purpose.
-- [How to test a saga](docs/how-to/test-a-saga.md) runs the `sagastest` helpers on your own saga.
-- [Middleware recipes and run settings](docs/how-to/middleware-recipes.md) add limits, a circuit breaker, error classification and deadlines.
-- [The guarantees of a saga](docs/explanation/guarantees.md) explains what the library promises and why.
-- [Design decisions](docs/explanation/design-decisions.md) gives the reason behind each choice in the API.
-- [Glossary](docs/glossary.md) defines each term and names the code that carries it.
-- [Changelog](CHANGELOG.md) lists the changes of each release.
-- The API reference is on [pkg.go.dev](https://pkg.go.dev/github.com/rilder-almeida/sagas), with the [`sagastest`](https://pkg.go.dev/github.com/rilder-almeida/sagas/sagastest) package.
+The docs site has two ways in:
 
-## Papers
+- [Learn in order](https://rilder-almeida.github.io/sagas/latest/basics/): four levels, from what a saga is to the journal in production.
+- [I have a task](https://rilder-almeida.github.io/sagas/latest/tasks/): each how-to and example, as a question.
 
-The design follows these papers and articles. Read them at their source:
-
-- Garcia-Molina and Salem, ["Sagas"](https://www.cs.cornell.edu/andru/cs711/2002fa/reading/sagas.pdf) (1987), introduce the saga and its compensations.
-- McCaffrey, Kingsbury and Narula, ["Distributed sagas"](https://github.com/aphyr/dist-sagas/blob/master/sagas.pdf) (2016), treat the unknown outcome of a call as a normal case.
-- Sookocheff, ["Fault tolerance and data consistency using distributed sagas"](https://sookocheff.com/post/architecture/fault-tolerance-and-data-consistency-using-distributed-sagas/) (2018), describes the pattern for services.
-- Mehrotra, Rastogi, Silberschatz and Korth, ["A transaction model for multidatabase systems"](https://doi.org/10.1109/ICDCS.1992.235055) (1992), give the terms compensatable, retriable and pivot.
+The API reference is on [pkg.go.dev](https://pkg.go.dev/github.com/rilder-almeida/sagas), with the [`sagastest`](https://pkg.go.dev/github.com/rilder-almeida/sagas/sagastest) package. [What is a saga](https://rilder-almeida.github.io/sagas/latest/basics/what-is-a-saga/#papers) lists the papers behind the design. [`CHANGELOG.md`](CHANGELOG.md) lists the changes of each release.
 
 ## License
 
-See [LICENSE.txt](LICENSE.txt).
+MIT. See [`LICENSE.txt`](LICENSE.txt).
