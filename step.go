@@ -5,20 +5,19 @@ import (
 	"strings"
 )
 
-// FailurePolicy sets what a saga does when a step's compensation fails or ends unknown after its attempts. The empty
-// value means Block.
+// FailurePolicy sets what a saga does when a step's compensation does not succeed. The empty value means Block.
 type FailurePolicy string
 
 const (
-	// Block blocks every compensation that waits on a compensation that fails or ends unknown after its attempts.
-	// Other branches go on. It is the default.
+	// Block blocks every compensation that waits on a compensation that does not succeed. Other branches go on. It is
+	// the default.
 	Block FailurePolicy = "block"
 	// Continue goes on with the compensations that remain.
 	Continue FailurePolicy = "continue"
-	// BlockAll makes a compensation of this step that fails or ends unknown after its attempts block every compensation
-	// that did not start. A saga with a BlockAll step lets the compensations of one level begin together, up to the
-	// concurrency limit, and begins the next level only after all of them end. The level of a step is 0 when no step
-	// after it, directly or not, has a Compensate, and otherwise one more than the highest level among those steps.
+	// BlockAll makes a compensation of this step that does not succeed block every compensation that did not start. A
+	// saga with a BlockAll step lets the compensations of one level begin together, up to the concurrency limit, and
+	// begins the next level only after all of them end. The level of a step is 0 when no step after it, directly or
+	// not, has a Compensate, and otherwise one more than the highest level among those steps.
 	BlockAll FailurePolicy = "block-all"
 )
 
