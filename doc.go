@@ -1,7 +1,9 @@
-// Package sagas runs sagas, business operations split into steps. When a step fails, the package undoes the steps that
-// ran, but past the pivot it completes the saga instead. Read the [README], [tutorial] and [glossary].
+// Package sagas runs sagas, business operations split into steps. If a run stops before the pivot, the package undoes
+// the steps that ran. If an undo does not succeed, the run stops and waits for a person to repair it. Past the pivot,
+// the package never undoes. It retries the remaining steps. If the run still stops, it stops incomplete for a person to
+// finish. Read the [README], the [site] and the [glossary].
 //
 // [README]: https://github.com/rilder-almeida/sagas#readme
-// [tutorial]: https://github.com/rilder-almeida/sagas/blob/main/docs/tutorial/book-a-trip.md
-// [glossary]: https://github.com/rilder-almeida/sagas/blob/main/docs/glossary.md
+// [site]: https://rilder-almeida.github.io/sagas/
+// [glossary]: https://rilder-almeida.github.io/sagas/glossary/
 package sagas

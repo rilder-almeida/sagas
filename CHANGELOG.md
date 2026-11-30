@@ -32,6 +32,12 @@ This file lists the notable changes of each release. The format follows [Keep a 
 - `sagastest.CompensationCases`, `sagastest.PivotCases`, `sagastest.JournalCases` and `sagastest.SecretStoreCases` return the cases of a contract.
 - `sagastest.TestCompensations`, `sagastest.TestPivot`, `sagastest.TestJournal` and `sagastest.TestSecretStore` run each case of a contract in its own subtest.
 - The error of a case wraps one of seven sentinel errors: `sagastest.ErrCleanRun`, `sagastest.ErrNoStepToTest`, `sagastest.ErrNotStarted`, `sagastest.ErrOutcome`, `sagastest.ErrCheck`, `sagastest.ErrJournalContract` and `sagastest.ErrSecretStoreContract`.
+- The docs site, at https://rilder-almeida.github.io/sagas/. Its pages sit in four levels: Basics, Core model, Failures and recovery, and Journal and operations. A box at the top of each page names its level and the pages to read first.
+- The task list of the site gives each task as a question, with a link to the page that answers it. The tag page lists the pages for each concept.
+- The site has a version for each release tag. The `dev` version shows the `main` branch, with a notice that it is not released.
+- The tutorial that books a trip, the page on testing a saga and the middleware recipes moved into the levels. The other pages of the site are new. Each one takes a single subject, such as isolation, the grace period or the journal.
+- New how-to pages show how to finish a run that waits for a person, how to write a journal, and how to trace a saga.
+- `CONTRIBUTING.md` holds the rules for the people who change the library: the gate, the tools, the lint rules, the names and the tests.
 
 ### Changed
 
@@ -48,6 +54,8 @@ This file lists the notable changes of each release. The format follows [Keep a 
 - A step reads only the outputs of the steps that it waits for, directly or not.
 - `sagastest.TestCompensations`, `sagastest.TestPivot` and the cases of `sagastest.CompensationCases` and `sagastest.PivotCases` build the saga with `sagas.WithMaxConcurrency(1)`. Each case runs one step or compensation at a time.
 - `sagastest.Fail`, `sagastest.Unknown` and `sagastest.Panic` panic on a nil `sagastest.FaultOption`, and on a repeated `sagastest.OnPhase` or `sagastest.OnAttempts`.
+- The package doc links the docs site and its glossary. Before, it linked the tutorial page of the repository. It also says what the library does past the pivot: it never undoes, and it retries the remaining steps.
+- `golangci-lint`, `actionlint`, `govulncheck` and `gorelease` run through `go tool`. Their versions are pinned in module files under `tools/`, apart from the library module. `task lint` also checks the workflows with `actionlint`.
 
 ### Removed
 
@@ -60,6 +68,7 @@ This file lists the notable changes of each release. The format follows [Keep a 
 - `sagastest.Call`, `sagastest.Recorder.Middleware` and `sagastest.Recorder.Calls`. Use `sagastest.Attempt`, `sagastest.Recorder.Wrap` and `sagastest.Recorder.Attempts`.
 - `sagastest.Setup` and the old `sagastest.Case` struct, which held one saga under test. Use a type that implements `sagastest.Services`. To give the saga options, add a method `Options() []sagas.Option` to that type.
 - `sagastest.Compensations`, `sagastest.Pivot` and `sagastest.Journal`. Use `sagastest.TestCompensations`, `sagastest.TestPivot` and `sagastest.TestJournal`.
+- The pages `docs/tutorial/book-a-trip.md`, `docs/how-to/test-a-saga.md`, `docs/how-to/middleware-recipes.md`, `docs/explanation/guarantees.md` and `docs/explanation/design-decisions.md`. The pages of the docs site hold their content.
 
 ## [0.1.0] - 2026-11-23
 
