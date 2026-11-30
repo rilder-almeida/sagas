@@ -9,7 +9,7 @@ tags:
 !!! info "Level: Failures and recovery"
     Before this page: [Steps and compensations](../core-model/steps-and-compensations.md).
 
-A [step](../glossary.md#step) of a `Parallel` [group](../glossary.md#group) can [fail](../glossary.md#failure) or end [unknown](../glossary.md#unknown). This page tells you what the library then does, and how the [concurrency limit](../glossary.md#concurrency-limit) changes the order of the calls.
+A [step](../glossary.md#step) of a `Parallel` [group](../glossary.md#group) can make the run [stop](../core-model/steps-and-compensations.md#why-a-run-stops). This page tells you what the library then does, and how the [concurrency limit](../glossary.md#concurrency-limit) changes the order of the calls.
 
 ## Run the program
 
@@ -58,18 +58,18 @@ The program then prints the step and the [phase](../glossary.md#phase) of each a
 
 ## When a parallel step does not succeed
 
-In `ord-2`, the [action](../glossary.md#action) of `fraud-check` failed. Before the [pivot](../glossary.md#pivot), the library stops the forward work before it undoes anything:
+In `ord-2`, the [action](../glossary.md#action) of `fraud-check` [failed](../glossary.md#failure). Before the [pivot](../glossary.md#pivot), the library stops the forward work before it undoes anything:
 
 1. It cancels the context of each step that still runs. The cause of that context is the error "stopped because the run failed".
 2. It starts no new step.
 3. It waits for each running step to return.
 4. It runs the [compensations](../glossary.md#compensation) of the started steps, along the reversed flow.
 
-After the pivot, a failure or an unknown end undoes nothing. The other steps that run go on to their end, no new step starts, and the run stops [incomplete](../glossary.md#incomplete). [Forward recovery](../glossary.md#forward-recovery) gives that rule.
+If the run stops after the pivot, the library undoes nothing. The other steps that run go on to their end, no new step starts, and the run stops [incomplete](../glossary.md#incomplete). [Forward recovery](../glossary.md#forward-recovery) gives that rule.
 
 A compensation that runs while a [sibling](../glossary.md#sibling) still runs forward mixes the two directions in the [journal](../glossary.md#journal). So the compensations wait for every running step.
 
-With no limit, the moment of the failure or the unknown end matters. It decides which siblings had already ended, which ones the cancel stopped, and which ones never started. Two runs of the same order can differ here. The [result](../glossary.md#result) of `Run` reports what this run did:
+With no limit, the moment of the stop matters. It decides which siblings had already ended, which ones the cancel stopped, and which ones never started. Two runs of the same order can differ here. The [result](../glossary.md#result) of `Run` reports what this run did:
 
 - `RunError.Steps` holds one error for each action or compensation that did not [succeed](../glossary.md#success). It reports every step error, not only the first one.
 - `RunError.Pending` lists each [pending](../glossary.md#pending) step.

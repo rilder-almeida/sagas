@@ -37,15 +37,15 @@ flowchart LR
 
 ## Before the pivot
 
-A step of the compensable zone can [fail](../glossary.md#failure) or end [unknown](../glossary.md#unknown) after its [attempts](../glossary.md#attempt). Then the library runs the compensations of the started steps in reverse order. If the pivot itself fails, it did not apply, so the library undoes the compensable zone too.
+If the run [stops](steps-and-compensations.md#why-a-run-stops) before the pivot, the library runs the compensations of the started steps in reverse order. If the pivot itself [fails](../glossary.md#failure) after its [attempts](../glossary.md#attempt), it did not apply, so the library undoes the compensable zone too.
 
 ## At the pivot
 
-An unknown [outcome](../glossary.md#outcome) of the pivot is different from a failure. Nobody knows whether the pivot applied, so the library never undoes it. It retries the pivot under `Pivot.RetryPolicy`, with the same [idempotency key](../glossary.md#idempotency-key), so a service that honors the key applies the pivot only once. A cancel in the middle of a pivot leaves its outcome unknown. So these retries go on for the [grace period](../glossary.md#grace-period) after the context of the caller ends. If the attempts run out, the run ends [incomplete](../glossary.md#incomplete), with the pivot [pending](../glossary.md#pending) and no compensation.
+An [unknown](../glossary.md#unknown) [outcome](../glossary.md#outcome) of the pivot is different from a failure. Nobody knows whether the pivot applied, so the library never undoes it. It retries the pivot under `Pivot.RetryPolicy`, with the same [idempotency key](../glossary.md#idempotency-key), so a service that honors the key applies the pivot only once. A cancel in the middle of a pivot leaves its outcome unknown. So these retries go on for the [grace period](../glossary.md#grace-period) after the context of the caller ends. If the attempts run out, the run ends [incomplete](../glossary.md#incomplete), with the pivot [pending](../glossary.md#pending) and no compensation.
 
 ## After the pivot
 
-After the pivot [succeeds](../glossary.md#success), the library never undoes anything. It retries each remaining step under `Step.RecoveryPolicy`, whose zero value sets no limit on the attempts. A [permanent error](../glossary.md#permanent-error), a panic or the end of the grace period stops the retries of a step. If the last attempt that `RecoveryPolicy.Attempts` allows fails or ends unknown, the retries stop too. The run then stops incomplete, and a person must finish the remaining steps.
+After the pivot [succeeds](../glossary.md#success), the library never undoes anything. It retries each remaining step under `Step.RecoveryPolicy`, whose zero value sets no limit on the attempts. A [permanent error](../glossary.md#permanent-error), a panic or the end of the grace period stops the retries of a step. If the last attempt that `RecoveryPolicy.Attempts` allows does not succeed, the retries stop too. The run then [stops](steps-and-compensations.md#why-a-run-stops) incomplete, and a person must finish the remaining steps.
 
 So the steps of the forward-only zone must be idempotent: a second call has the same effect as the first one. [Idempotency](idempotency.md) explains how a step does it.
 
@@ -55,7 +55,7 @@ A run ends in one of four ways:
 
 1. Every step is done, and the run is [completed](../glossary.md#completed).
 2. The part that ran is undone, and the run is [compensated](../glossary.md#compensated).
-3. A compensation failed or ended unknown after its attempts, and the run ends [compensation failed](../glossary.md#compensation-failed).
+3. A compensation did not succeed, and the run ends [compensation failed](../glossary.md#compensation-failed).
 4. The run stopped at or after the pivot, before the end, and it is incomplete.
 
 The last two wait for a person. The [result](../glossary.md#result) of `Run` also covers two rare cases: the [journal](../glossary.md#journal) did not record the end, or another call owns the [execution](../glossary.md#execution).

@@ -11,17 +11,17 @@ tags:
 
 ## The problem
 
-A business operation often changes several systems. A sign-up for a hosted service, for example, creates an account, starts a server, charges a card and sends a welcome mail. No one database transaction covers all four systems. If the third call fails, the first two already changed something.
+A business operation often changes several systems. A sign-up for a hosted service, for example, creates an account, starts a server, charges a card and sends a welcome mail. No one database transaction covers all four systems. If the third call [fails](../glossary.md#failure), the first two already changed something.
 
 ## The saga idea
 
-A [saga](../glossary.md#saga) splits the operation into [steps](../glossary.md#step). A step that changes something can have a [compensation](../glossary.md#compensation), a method that undoes its effect in business terms. If a step [fails](../glossary.md#failure) or ends [unknown](../glossary.md#unknown) before the [pivot](../glossary.md#pivot), the library runs the compensations of the steps that started, in reverse order.
+A [saga](../glossary.md#saga) splits the operation into [steps](../glossary.md#step). A step that changes something can have a [compensation](../glossary.md#compensation), a method that undoes its effect in business terms. If the run [stops](../core-model/steps-and-compensations.md#why-a-run-stops) before the [pivot](../glossary.md#pivot), the library runs the compensations of the steps that started, in reverse order.
 
 A saga is not a database transaction. No lock holds the steps together, and other readers see the effect of each step as soon as it ends. The promise is smaller. A run ends in one of four ways. Every step is [done](../glossary.md#completed), or the part that ran is [undone](../glossary.md#compensated). Otherwise a [compensation failed](../glossary.md#compensation-failed), or the run [stopped at or after the pivot, before the end](../glossary.md#incomplete). The last two wait for a person. The [result](../glossary.md#result) of `Run` also covers two rare cases: the [journal](../glossary.md#journal) did not record the end, or another call owns the [execution](../glossary.md#execution).
 
 ## The pivot
 
-The pivot is the point of no return, one step that applies whole or not at all. Before it, a step that fails or ends unknown undoes the steps that ran. If the pivot itself fails, it did not apply, so the library undoes the steps before it too. After the pivot [succeeds](../glossary.md#success), the library never undoes anything. It retries the remaining steps. If they still fail or end unknown, the run stops incomplete for a person to finish.
+The pivot is the point of no return, one step that applies whole or not at all. If the run stops before it, the library undoes the steps that ran. If the pivot itself fails, it did not apply, so the library undoes the steps before it too. After the pivot [succeeds](../glossary.md#success), the library never undoes anything. It retries the remaining steps. If the run still stops, it stops incomplete for a person to finish.
 
 ## The promise holds while the process lives
 

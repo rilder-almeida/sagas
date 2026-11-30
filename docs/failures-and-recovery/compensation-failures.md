@@ -9,7 +9,19 @@ tags:
 !!! info "Level: Failures and recovery"
     Before this page: [Parallel steps](parallel-steps.md) and [The error of Run](the-error-of-run.md).
 
-A [compensation](../glossary.md#compensation) can [fail](../glossary.md#failure) or end [unknown](../glossary.md#unknown) after its [attempts](../glossary.md#attempt). The end of the [grace period](../glossary.md#grace-period) cuts a compensation that still runs, and that cut counts as unknown. [The grace period](grace-period.md) shows it. This page tells you what the library then does with the other compensations, and what a person must do next.
+A [compensation](../glossary.md#compensation) does not always [succeed](../glossary.md#success). This page tells you what the library then does with the other compensations, and what a person must do next.
+
+## The cases
+
+A compensation does not succeed in each of these cases:
+
+- It [fails](../glossary.md#failure) after its [attempts](../glossary.md#attempt).
+- It ends [unknown](../glossary.md#unknown) after its attempts.
+- The end of the [grace period](../glossary.md#grace-period) cuts it, before it begins or while it runs. A cut while it runs counts as unknown. [The grace period](grace-period.md) shows it.
+- The [journal](../glossary.md#journal) returns an error for the event of its start or of its end. A refusal because another [writer](../glossary.md#writer) appended first is not this case: the run then stops, and no policy applies.
+- Its output does not encode, so the library cannot [commit](../glossary.md#commit) it.
+
+The library gives the same answer in each case.
 
 ## Run the program
 
@@ -52,7 +64,7 @@ block-all: compensation-failed, pending: [reserve invoice pack], compensated: [t
 
 ## The three policies
 
-The compensation of a step can fail or end unknown after its attempts. The `FailurePolicy` field of the step sets the answer of the saga:
+The `FailurePolicy` field of a step sets the answer of the saga to a compensation that does not succeed:
 
 - [`Block`](../glossary.md#block), the default, blocks every compensation that waits on that one. It also blocks a compensation that waits on it through a step with no `Compensate`. The other branches go on. In the `block` run, `reserve` waits on `invoice`, so the library blocks it. `pack` and `tag` are in the other branch, and the library compensates them.
 - `Continue` goes on with the compensations that remain. In the `continue` run, only `invoice` stays undone.
@@ -60,7 +72,7 @@ The compensation of a step can fail or end unknown after its attempts. The `Fail
 
 No policy cancels a compensation that already runs. `sagas.New` refuses a `FailurePolicy` on a step with no `Compensate`.
 
-Each policy ends the run [compensation failed](../glossary.md#compensation-failed). `RunError.Pending` lists each step whose compensation failed, ended unknown or was blocked. [The error of Run](the-error-of-run.md) explains how to read it.
+Each policy ends the run [compensation failed](../glossary.md#compensation-failed). `RunError.Pending` lists each step whose compensation did not succeed or was blocked. [The error of Run](the-error-of-run.md) explains how to read it.
 
 ## The pace of the compensations
 

@@ -63,7 +63,7 @@ Each error of a test suite wraps one sentinel error, one fixed error value of `s
 |---|---|
 | `ErrCleanRun` | The clean run went wrong. It returned an error, or recorded no call because every step is disabled in the state, or ran a step that `Flow` does not name. Fix this one first. |
 | `ErrNoStepToTest` | The flow has no step with a compensation, or no pivot, so the suite has nothing to test. |
-| `ErrNotStarted` | A step that the case exercises did not start. An earlier step failed or ended unknown, or its [`Enabled`](../glossary.md#enabled) returned false. |
+| `ErrNotStarted` | A step that the case exercises did not start. The run [stopped](steps-and-compensations.md#why-a-run-stops) before it, or its [`Enabled`](../glossary.md#enabled) returned false. |
 | `ErrOutcome` | The run ended the wrong way, or left the wrong pending steps. Or a compensation ran after an unknown pivot. Or the final state differs from the state of the clean run. |
 | `ErrCheck` | `Check` found an effect that stayed behind. |
 

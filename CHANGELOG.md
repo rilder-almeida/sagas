@@ -8,7 +8,7 @@ This file lists the notable changes of each release. The format follows [Keep a 
 
 - `sagas.Pivot[S, R]` declares the pivot. A pivot is a type that embeds it and has an `Execute` method.
 - `sagas.None` is the output type of a step that produces nothing.
-- `sagas.FailurePolicy` sets the answer of a saga to a compensation of a step that fails or ends unknown after its attempts. `sagas.Block` is the default and blocks every compensation that waits on that one. `sagas.Continue` goes on with the compensations that remain. `sagas.BlockAll` blocks every compensation that did not start.
+- `sagas.FailurePolicy` sets the answer of a saga to a compensation of a step that does not succeed. `sagas.Block` is the default and blocks every compensation that waits on that one. `sagas.Continue` goes on with the compensations that remain. `sagas.BlockAll` blocks every compensation that did not start.
 - `sagas.RecoveryPolicy`, in the field `Step.RecoveryPolicy`, sets how a step retries its compensation and its action after the pivot. Its zero value retries without a limit.
 - `sagas.UnlimitedAttempts` is the `Attempts` value that sets no limit on the attempts of a call.
 - `sagas.DefaultAttemptTimeout` bounds each attempt of a call whose `AttemptTimeout` is zero.
@@ -22,12 +22,12 @@ This file lists the notable changes of each release. The format follows [Keep a 
 - `sagas.SecretStore` keeps the value of each state field tagged `sagas:"secret"` apart from the journal, under a `sagas.SecretKey`. `sagas.WithSecretStore` sets the store of a saga. `sagas.MemorySecretStore`, made with `sagas.NewMemorySecretStore`, keeps the values in memory. If the store holds no value for a key, `Get` returns an error that wraps `sagas.ErrNoSecret`.
 - `sagas.WithMaxConcurrency(n)` sets the most steps or compensations of one run that run at the same time. Only the limit 1 gives the same result on every run. The option can repeat, and the smallest limit holds.
 - The example programs `examples/deadline`, `examples/filejournal`, `examples/flaky-payments`, `examples/observability`, `examples/operator`, `examples/order`, `examples/quickstart` and `examples/signup-referral`.
-- `examples/order` prints the attempt order of each run with the limit 1. Its third run takes the small order of the first run with the limit 1. The first and third runs take the same small order, without and with the limit 1. Only the third prints its attempt order, because without the limit the attempt order depends on timing.
+- `examples/order` prints the attempt order of each run with the limit 1. The first and third runs take the same small order, without and with the limit 1. Only the third of the two prints its attempt order, because without the limit the attempt order depends on timing.
 - `sagastest.Attempt` is one recorded call. It holds the `sagas.CallInfo` of the call and the error that the call returned.
 - `sagastest.Recorder.Wrap` makes `*sagastest.Recorder` a middleware value. `sagastest.Recorder.Attempts` returns a copy of the recorded attempts, in the order the calls returned.
 - `sagastest.Services` is the test type that holds the fakes of one case. Its method `Flow() *sagas.Group` gives the flow, and its method `Check` checks the fakes and the final state.
 - `sagastest.CompensationServices` is a `sagastest.Services` with the method `ExecuteLate`, which runs an action again after its compensation.
-- `sagastest.Case` is one named case. If the case passes, its method `Run` returns nil. If the case fails, `Run` returns an error that wraps a sentinel. `Run` panics on a `Case` that no case list built.
+- `sagastest.Case` is one named case. If the case passes, its method `Run` returns nil. Otherwise, `Run` returns an error that wraps a sentinel. `Run` panics on a `Case` that no case list built.
 - `sagastest.CompensationCases`, `sagastest.PivotCases`, `sagastest.JournalCases` and `sagastest.SecretStoreCases` return the cases of a contract.
 - `sagastest.TestCompensations`, `sagastest.TestPivot`, `sagastest.TestJournal` and `sagastest.TestSecretStore` run each case of a contract in its own subtest.
 - The error of a case wraps one of seven sentinel errors: `sagastest.ErrCleanRun`, `sagastest.ErrNoStepToTest`, `sagastest.ErrNotStarted`, `sagastest.ErrOutcome`, `sagastest.ErrCheck`, `sagastest.ErrJournalContract` and `sagastest.ErrSecretStoreContract`.

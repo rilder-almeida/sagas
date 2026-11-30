@@ -13,7 +13,7 @@ This page tells you how to read the error that `Run` returns, and which traps to
 
 ## What Run returns
 
-A run ends in one of four ways. Every [step](../glossary.md#step) is done, or the part that ran is undone. Otherwise a [compensation](../glossary.md#compensation) [failed](../glossary.md#failure) or ended [unknown](../glossary.md#unknown), or the run stopped at or after the [pivot](../glossary.md#pivot), before the end. The last two wait for a person. [How a run ends](../core-model/the-pivot.md#how-a-run-ends) gives the four ends.
+A run ends in one of four ways. Every [step](../glossary.md#step) is done, or the part that ran is undone. Otherwise a [compensation](../glossary.md#compensation) did not [succeed](../glossary.md#success), or the run stopped at or after the [pivot](../glossary.md#pivot), before the end. The last two wait for a person. [How a run ends](../core-model/the-pivot.md#how-a-run-ends) gives the four ends.
 
 The [result](../glossary.md#result) of `Run` has three forms:
 
@@ -26,7 +26,7 @@ The `Kind` field of a `*sagas.RunError` names the end:
 | `Kind` | The run |
 |---|---|
 | `sagas.ErrCompensated` | stopped before the pivot applied, and every compensation succeeded. The run is [compensated](../glossary.md#compensated). |
-| `sagas.ErrCompensationFailed` | stopped before the pivot applied, and a compensation failed or ended unknown after its attempts, or was blocked. The run ends [compensation failed](../glossary.md#compensation-failed). |
+| `sagas.ErrCompensationFailed` | stopped before the pivot applied, and a compensation did not succeed or was blocked. [When a compensation does not succeed](compensation-failures.md#the-cases) lists the cases. The run ends [compensation failed](../glossary.md#compensation-failed). |
 | `sagas.ErrIncomplete` | passed the pivot and stopped before the end, or the [outcome](../glossary.md#outcome) of the pivot stayed [unknown](../glossary.md#unknown). The run is [incomplete](../glossary.md#incomplete). |
 | `sagas.ErrConcurrentWriter` | met another [writer](../glossary.md#writer) that appended to the [execution](../glossary.md#execution) first, whatever the end. |
 | `sagas.ErrJournal` or `sagas.ErrGraceEnded` | ran every step with success, but the journal did not record the end. |
@@ -50,7 +50,7 @@ The `Kind` of a `*sagas.Error` names the fault:
 | `sagas.ErrCallUnfinished` | Middleware returned while the call still ran. |
 | `sagas.ErrCallConcurrent` | Middleware started the call again while it still ran. |
 | `sagas.ErrInvalidState` | The [state](../glossary.md#state) or the output of the step did not encode, so the library refused the copy or the [commit](../glossary.md#commit). |
-| `sagas.ErrJournal` | The journal refused the start or the end of a compensation. |
+| `sagas.ErrJournal` | The journal returned an error for the start or the end of a compensation. |
 | `sagas.ErrGraceEnded` | The [grace period](../glossary.md#grace-period) ended before a compensation began, or while the journal recorded its start or its end. |
 
 ## Read the error

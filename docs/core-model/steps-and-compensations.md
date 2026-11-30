@@ -24,7 +24,7 @@ The settings of a step are the fields of the embedded `sagas.Step`:
 | `RetryPolicy` | The [retry policy](../glossary.md#retry-policy) of the [action](../glossary.md#action) of a step before the pivot. |
 | `AttemptTimeout` | The bound of each [attempt](../glossary.md#attempt) of the action of a step before the pivot. Zero means `DefaultAttemptTimeout`, 30 seconds. |
 | `RecoveryPolicy` | The retry policy of the compensation, and of the action of a step after the pivot. |
-| `FailurePolicy` | The answer of the [saga](../glossary.md#saga) to a compensation of this step that [fails](../glossary.md#failure) or ends [unknown](../glossary.md#unknown) after its attempts. Empty means [`Block`](../glossary.md#block). |
+| `FailurePolicy` | The answer of the [saga](../glossary.md#saga) to a compensation of this step that does not succeed. Empty means [`Block`](../glossary.md#block). |
 
 `sagas.Pivot` has the fields `Name`, `Description`, `RetryPolicy` and `AttemptTimeout`. It has no `RecoveryPolicy` and no `FailurePolicy`, because a pivot has no compensation.
 
@@ -57,15 +57,26 @@ The rejected designs were a special error that means "skip", and an action that 
 
 ## When a compensation runs
 
-If a run stops before the pivot applies, the library runs the compensation of every started step of the [compensable zone](../glossary.md#compensable-zone) that has one. A started step is a step whose call succeeded, failed or ended [unknown](../glossary.md#unknown). A call that timed out can still reach the service later. A library that compensates only the steps that succeeded never cancels a hotel booking that the service accepts late.
+If a run [stops](#why-a-run-stops) before the pivot applies, the library runs the compensation of every started step of the [compensable zone](../glossary.md#compensable-zone) that has one. A started step is a step whose call succeeded, [failed](../glossary.md#failure) or ended [unknown](../glossary.md#unknown). A call that timed out can still reach the service later. A library that compensates only the steps that succeeded never cancels a hotel booking that the service accepts late.
 
 A skipped step never started, so the library never compensates it.
 
-Before the compensations start, the library stops the forward work. A step can fail or end with an unknown [outcome](../glossary.md#outcome) after its attempts. Then the library cancels the context of the running steps and starts no new step. Then it waits for each running step to return. A compensation that runs while a [sibling](../glossary.md#sibling) still runs forward mixes the two directions in the journal.
+### Why a run stops
+
+A run stops before its end for one of these causes:
+
+- The call of a step [fails](../glossary.md#failure) after its attempts.
+- The call of a step ends [unknown](../glossary.md#unknown) after its attempts.
+- The context of the caller ends before the library starts the next step.
+- The [journal](../glossary.md#journal) returns an error for an event.
+
+If the run stops before the pivot applies, the library undoes the started steps. A pivot that ends unknown counts as applied, so the library does not undo it. If the run stops after the pivot applied, it stops [incomplete](../glossary.md#incomplete). After the pivot, the end of the context of the caller stops the run only at the end of the [grace period](../glossary.md#grace-period). Another [writer](../glossary.md#writer) that appends to the [execution](../glossary.md#execution) first also stops the run, and then the library undoes nothing.
+
+Before the compensations start, the library stops the forward work. It cancels the context of the running steps and starts no new step. Then it waits for each running step to return. A compensation that runs while a [sibling](../glossary.md#sibling) still runs forward mixes the two directions in the journal.
 
 The library then undoes the steps along the reversed [flow](../glossary.md#flow). A compensation starts only after the compensations of the started steps that depend on its step end. Steps with no [dependency](../glossary.md#dependency) between them compensate at the same time, up to the [concurrency limit](../glossary.md#concurrency-limit). A business order between two steps is a dependency in the flow. With `sagas.WithMaxConcurrency(1)`, the compensations run one at a time.
 
-If a compensation fails or ends unknown after its attempts, the run ends [compensation failed](../glossary.md#compensation-failed), and a person must finish the undo. [How a run ends](the-pivot.md#how-a-run-ends) lists the four ends of a run. The level [Failures and recovery](../failures-and-recovery/index.md) covers that case.
+If a compensation does not succeed, the run ends [compensation failed](../glossary.md#compensation-failed), and a person must finish the undo. [How a run ends](the-pivot.md#how-a-run-ends) lists the four ends of a run. The level [Failures and recovery](../failures-and-recovery/index.md) covers that case.
 
 The pivot and the steps after it have no compensation. [The pivot](the-pivot.md) explains why.
 
