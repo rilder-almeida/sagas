@@ -50,7 +50,7 @@ For `acct-3`, `Enabled` also returned false. The server store then refused the `
 
 - `Enabled` is a fast decision from the state. The context of `Enabled` serves trace, log and cancel. Work on the network belongs in a step, not in `Enabled`.
 - `Enabled` runs once, in the goroutine of the step, after the steps that the step waits for end. It reads the state with their outputs. The library records the answer and never asks again.
-- If `Enabled` panics, the step fails.
+- If `Enabled` panics, the step fails with the kind `ErrPanic`. A panic in an [action](../glossary.md#action) ends [unknown](../glossary.md#unknown), because nobody knows whether the action changed something outside. `Enabled` changes nothing, so its panic is a plain failure.
 - The [pivot](../glossary.md#pivot) has no `Enabled`. `sagas.New` refuses a pivot that has one.
 
 [Why `Enabled` is a method](steps-and-compensations.md#why-enabled-is-a-method) explains the choice.
