@@ -243,7 +243,7 @@ func settingsOf(f Flow, embed *reflect.StructField) stepSettings {
 }
 
 func shortType(t reflect.Type) string {
-	var b strings.Builder
+	var b []byte
 
 	s, start := t.String(), 0
 
@@ -257,20 +257,20 @@ func shortType(t reflect.Type) string {
 			token = token[j+1:]
 		}
 
-		b.WriteString(token)
+		b = append(b, token...)
 
 		if i < len(s) {
-			b.WriteByte(s[i])
+			b = append(b, s[i])
 
 			if s[i] == ',' {
-				b.WriteByte(' ')
+				b = append(b, ' ')
 			}
 		}
 
 		start = i + 1
 	}
 
-	return b.String()
+	return string(b)
 }
 
 func (r *resolution) link(child int, parents []int) {
