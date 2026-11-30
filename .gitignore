@@ -6,3 +6,5 @@ coverage.out
 docs/adr/
 docs/superpowers/
 docs/handoff/
+site/
+.venv/

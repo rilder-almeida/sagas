@@ -1,0 +1,55 @@
+[project]
+site_name = "sagas"
+site_url = "https://rilder-almeida.github.io/sagas/"
+docs_dir = "docs"
+site_dir = "site"
+strict = true
+exclude_docs = """
+/adr/
+/superpowers/
+/handoff/
+/tutorial/
+/how-to/
+/explanation/
+"""
+nav = [
+  { "Home" = "index.md" },
+  { "Basics" = [
+    "basics/index.md",
+    { "Glossary" = "glossary.md" },
+  ] },
+  { "Core model" = [
+    "core-model/index.md",
+  ] },
+  { "Failures and recovery" = [
+    "failures-and-recovery/index.md",
+  ] },
+  { "Journal and operations" = [
+    "journal-and-operations/index.md",
+  ] },
+  { "Tasks" = "tasks.md" },
+  { "Tags" = "tags.md" },
+]
+
+[project.theme]
+custom_dir = "overrides"
+
+[project.extra.version]
+provider = "mike"
+
+[project.plugins.tags]
+
+[project.markdown_extensions]
+admonition = {}
+attr_list = {}
+md_in_html = {}
+toc.permalink = true
+pymdownx.details = {}
+pymdownx.highlight = {}
+pymdownx.superfences.custom_fences = [
+  { name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" },
+]
+pymdownx.tabbed.alternate_style = true
+pymdownx.snippets.base_path = ["."]
+pymdownx.snippets.check_paths = true
+pymdownx.snippets.dedent_subsections = true

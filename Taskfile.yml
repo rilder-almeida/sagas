@@ -39,6 +39,13 @@ tasks:
     cmds:
       - go run {{if eq .V "2"}}-x{{end}} golang.org/x/exp/cmd/gorelease@v0.0.0-20261121134650-e1094eeca1b5 -base={{.BASE | default "none"}} {{.CLI_ARGS}}
 
+  docs:
+    desc: Build the docs site into site/ in strict mode, with the pinned tools in .venv/
+    cmds:
+      - test -x .venv/bin/python || python3 -m venv .venv
+      - .venv/bin/pip install {{if eq .V "0"}}-q{{else if eq .V "2"}}-v{{end}} -r docs/requirements.txt
+      - .venv/bin/zensical build --clean {{.CLI_ARGS}}
+
   ci:
     desc: Run everything CI runs, stopping at the first failure
     cmds:
