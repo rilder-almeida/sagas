@@ -10,7 +10,7 @@ tags:
 !!! info "Level: Journal and operations"
     Before this page: [Middleware recipes](../failures-and-recovery/middleware-recipes.md) and [The journal](the-journal.md).
 
-This page shows two ways to watch a [saga](../glossary.md#saga) at work: a log line for each [attempt](../glossary.md#attempt), and an [observer](../glossary.md#observer) that gets each [event](../glossary.md#event). The code comes from `examples/observability`. The program also prints a span for each attempt, and [Trace a saga](tracing.md) explains those lines.
+This page shows two ways to watch a [saga](../glossary.md#saga) at work: a log line for each [attempt](../glossary.md#attempt), and an [observer](../glossary.md#observer) that gets each [event](../glossary.md#event). The code comes from `examples/observability`. The program also prints a span for each attempt and one for the whole run, and [Trace a saga](tracing.md) explains those lines.
 
 ## How do I log each attempt?
 
@@ -117,4 +117,4 @@ observed saga-finished
 
 The JSON lines come from `sagas.Slog`. The context of each call keeps the values of the context of `Run`. This holds also for the calls of [recovery](../glossary.md#recovery) after the context of the caller ends. So the request ID reaches each line.
 
-The `observed` lines come after `Close`. The failed first attempt of `charge` is no event, because the journal records the outcome of a step, not of each attempt.
+The `observed` lines come after `Close`. The first attempt of `charge` [failed](../glossary.md#failure), and it has no event. The journal records one [outcome](../glossary.md#outcome) for each step: the outcome of its last attempt.

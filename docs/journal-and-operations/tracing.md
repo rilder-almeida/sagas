@@ -22,7 +22,7 @@ Write middleware that opens one span for each [attempt](../glossary.md#attempt):
 5. End the span, and return the error of `call` unchanged.
 6. Pass the middleware to `sagas.New` with `sagas.WithMiddleware`.
 
-The program `examples/observability` has a `tracer` of its own, with only the standard library. A span holds a name and the name of its parent. When the span ends, the `tracer` prints one line. A real tracer, such as an OpenTelemetry tracer, takes the place of this `tracer` in production:
+The program `examples/observability` has a `tracer` of its own, with only the standard library. A span holds a name and the name of its parent. Its name holds only the step, the phase and the attempt. When the span ends, the `tracer` prints one line. A real tracer, such as an OpenTelemetry tracer, takes the place of this `tracer` in production:
 
 ```go
 --8<-- "examples/observability/observability.go:spans"
