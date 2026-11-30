@@ -49,7 +49,7 @@ If a method has a known name and a wrong shape, `New` refuses the step. A method
 
 ## Why a step is a type
 
-The methods of a type show what a step can do. The compiler checks that `Run` gets a pointer to the state of the saga. `New` checks every step as it builds the saga. Each step embeds the state type of the saga. Each output has exactly one field of its type in the state, and each step method has the right shape. A wrong [definition](../glossary.md#definition) fails at `New`, before any run. The rejected design built a step from functional options. The behavior then spread over closures, one for each option, and each option needed its own check against a repeat.
+The methods of a type show what a step can do. The compiler checks that `Run` gets a pointer to the state of the saga. `New` checks every step as it builds the saga. Each step embeds the state type of the saga. Each output has exactly one field of its type in the state, and each step method has the right shape. `New` refuses a wrong [definition](../glossary.md#definition), before any run. The rejected design built a step from functional options. The behavior then spread over closures, one for each option, and each option needed its own check against a repeat.
 
 ## Why `Enabled` is a method
 

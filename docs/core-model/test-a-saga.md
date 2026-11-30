@@ -42,7 +42,7 @@ The test suite runs a clean run first, a run with no fault. Then it runs three c
 - `compensation runs twice`: the action reaches the service and then panics, so its [outcome](../glossary.md#outcome) is [unknown](../glossary.md#unknown). The compensation then runs twice, and the second run must change nothing.
 - `step lands after its compensation`: after the run, the test suite calls `ExecuteLate` with the [idempotency key](../glossary.md#idempotency-key) of the step. The service must refuse the late action, or `Check` must accept its effect.
 
-Each case must end [compensated](../glossary.md#compensated), and then `Check` decides. The error of `ExecuteLate` counts only through `Check`. If `Check` fails, the message also shows the error of `ExecuteLate`. [Idempotency](idempotency.md#the-three-compensation-cases) explains the three cases.
+Each case must end [compensated](../glossary.md#compensated), and then `Check` decides. The error of `ExecuteLate` counts only through `Check`. If `Check` returns an error, the message also shows the error of `ExecuteLate`. [Idempotency](idempotency.md#the-three-compensation-cases) explains the three cases.
 
 ## How do I prove the pivot and the steps after it?
 
@@ -55,13 +55,13 @@ For this suite, your type needs only `Flow` and `Check`. After the clean run, it
 
 [The pivot](the-pivot.md#how-a-run-ends) lists the four ends of a run. Your `Check` must accept each end that these cases make: compensated, completed and incomplete.
 
-## How do I read a failure of a test suite?
+## How do I read an error of a test suite?
 
 Each error of a test suite wraps one sentinel error, one fixed error value of `sagastest` that you match with `errors.Is`. Find it in this table:
 
 | The error wraps | What it means |
 |---|---|
-| `ErrCleanRun` | The clean run failed. It returned an error, or recorded no call because every step is disabled in the state, or ran a step that `Flow` does not name. Fix this one first. |
+| `ErrCleanRun` | The clean run went wrong. It returned an error, or recorded no call because every step is disabled in the state, or ran a step that `Flow` does not name. Fix this one first. |
 | `ErrNoStepToTest` | The flow has no step with a compensation, or no pivot, so the suite has nothing to test. |
 | `ErrNotStarted` | A step that the case exercises did not start. An earlier step failed, or its [`Enabled`](../glossary.md#enabled) returned false. |
 | `ErrOutcome` | The run ended the wrong way, or left the wrong pending steps. Or a compensation ran after an unknown pivot. Or the final state differs from the state of the clean run. |

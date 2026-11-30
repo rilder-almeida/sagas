@@ -69,7 +69,7 @@ The last two wait for a person. The [result](../glossary.md#result) of `Run` als
 - The pivot has no `Compensate` and no [`Enabled`](../glossary.md#enabled).
 - No step after the pivot has `Compensate`.
 
-A wrong saga fails at `New`, so no surprise waits at run time.
+`New` refuses a wrong saga, so no surprise waits at run time.
 
 ## One kind of step
 

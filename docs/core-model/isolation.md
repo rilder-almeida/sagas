@@ -53,7 +53,7 @@ A reread checks the data again before a write. The step that writes reads the va
 2. The step that charges reads the price again from the service.
 3. If the two prices differ, the step returns an error wrapped with `sagas.Permanent`, which stops its retries. If the step is the pivot or comes before it, the library then compensates the steps that ran. After the pivot, the run stops [incomplete](../glossary.md#incomplete) instead. Unlike the reread that the Azure page describes, a step cannot restart the saga.
 
-A reread answers the fuzzy read, because the step acts only on a value that is the same at the moment of the write. Some services take the value that the step read together with the write. If that value changed, they refuse the write. With such a service, a reread also answers the lost update, because a write over a changed value fails. These pairings are the reasoning of this page, not a statement of the sources below.
+A reread answers the fuzzy read, because the step acts only on a value that is the same at the moment of the write. Some services take the value that the step read together with the write. If that value changed, they refuse the write. With such a service, a reread also answers the lost update, because a service refuses a write over a changed value. These pairings are the reasoning of this page, not a statement of the sources below.
 
 ## Sources
 
