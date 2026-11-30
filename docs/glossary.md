@@ -20,8 +20,8 @@ This glossary is the vocabulary of the library. Each term has one meaning in the
 | <a id="sibling"></a>Sibling | A step that runs at the same time as another step, in another branch of the same `Parallel` group. A step never reads the output of a sibling. | no code name |
 | <a id="outcome"></a>Outcome | How one attempt of a step ended: success, failure or unknown. | `EventStepSucceeded`, `EventStepFailed`, `EventStepUnknown` |
 | <a id="success"></a>Success | The call returned `nil`. | `nil` |
-| <a id="failure"></a>Failure | The call returned an error that is not a timeout, a cancel or a panic. | `*sagas.Error`, usually of kind `ErrFailed`. A failed commit carries `ErrInvalidState`. |
-| <a id="unknown"></a>Unknown | The call timed out, stopped on a cancel or panicked. Nobody knows whether the effect outside happened. | `*sagas.Error` of kind `ErrUnknown`, or `ErrPanic` for a panic |
+| <a id="failure"></a>Failure | The call returned an error that is not a timeout, a cancel or a panic. A panic in `Enabled` is a failure too, because `Enabled` changes nothing outside. | `*sagas.Error`, usually of kind `ErrFailed`. A failed commit carries `ErrInvalidState`. |
+| <a id="unknown"></a>Unknown | A call of an action or a compensation timed out, stopped on a cancel or panicked. Nobody knows whether the effect outside happened. | `*sagas.Error` of kind `ErrUnknown`, or `ErrPanic` for a panic |
 | <a id="compensation"></a>Compensation | The method that undoes the effect of a step in business terms. It adds a new fact and does not erase the old one. It runs for every started step of the compensable zone that has one. | `Compensate(ctx, S) error`, or `Compensate(ctx, S) (R, error)` for an output other than `sagas.None` |
 | <a id="compensable-step"></a>Compensable step | A step in the compensable zone that has a compensation. | a step with `Compensate`, in `ZoneCompensable` |
 | <a id="step-without-compensation"></a>Step without compensation | A step in the compensable zone that has nothing to undo, such as a validation or a query. | a step with no `Compensate` |
