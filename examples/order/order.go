@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 	"sync"
 
 	"github.com/rilder-almeida/sagas"
@@ -173,6 +174,19 @@ func newSaga(s *services, opts ...sagas.Option) (*sagas.Saga[order], error) {
 
 // --8<-- [start:run]
 
+type attemptLog struct {
+	mu    sync.Mutex
+	calls []string
+}
+
+func (l *attemptLog) Wrap(ctx context.Context, info sagas.CallInfo, call sagas.Call) error {
+	l.mu.Lock()
+	l.calls = append(l.calls, info.Step+" "+string(info.Phase))
+	l.mu.Unlock()
+
+	return call(ctx)
+}
+
 const (
 	smallAmount = 80
 	hugeAmount  = 5000
@@ -180,18 +194,26 @@ const (
 
 func run(w io.Writer) error {
 	orders := []struct {
-		order order
-		opts  []sagas.Option
+		order   order
+		limited bool
 	}{
 		{order: order{ID: "ord-1", Item: "lamp", Amount: smallAmount}},
-		{
-			order: order{ID: "ord-2", Item: "lamp", Amount: hugeAmount},
-			opts:  []sagas.Option{sagas.WithMaxConcurrency(1)},
-		},
+		{order: order{ID: "ord-2", Item: "lamp", Amount: hugeAmount}, limited: true},
+		{order: order{ID: "ord-3", Item: "lamp", Amount: smallAmount}, limited: true},
 	}
 
 	for i := range orders {
-		saga, err := newSaga(newServices(), orders[i].opts...)
+		var (
+			opts []sagas.Option
+			log  *attemptLog
+		)
+
+		if orders[i].limited {
+			log = &attemptLog{}
+			opts = []sagas.Option{sagas.WithMaxConcurrency(1), sagas.WithMiddleware(log)}
+		}
+
+		saga, err := newSaga(newServices(), opts...)
 		if err != nil {
 			return err
 		}
@@ -200,6 +222,15 @@ func run(w io.Writer) error {
 
 		if reportErr := report(w, &orders[i].order, runErr); reportErr != nil {
 			return reportErr
+		}
+
+		if log == nil {
+			continue
+		}
+
+		_, err = fmt.Fprintf(w, "%s attempts: %s\n", orders[i].order.ID, strings.Join(log.calls, ", "))
+		if err != nil {
+			return err
 		}
 	}
 

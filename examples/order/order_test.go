@@ -66,10 +66,14 @@ func Test_run(t *testing.T) {
 		wantErr    error
 	}{
 		{
-			name:      "[Success] When: the writer accepts all writes ; Should: print the two runs",
+			name: "[Success] When: the writer accepts all writes ; " +
+				"Should: print the three runs and the attempt order of each run with the limit 1",
 			newWriter: bufferWriter,
 			wantOutput: "ord-1: completed\n" +
-				"ord-2: compensated, pending: [], compensated: [reserve], failed: fraud-check\n",
+				"ord-2: compensated, pending: [], compensated: [reserve], failed: fraud-check\n" +
+				"ord-2 attempts: reserve execute, fraud-check execute, reserve compensate\n" +
+				"ord-3: completed\n" +
+				"ord-3 attempts: reserve execute, fraud-check execute, charge pivot, ship execute\n",
 		},
 		{
 			name:      "[Fail] When: the writer fails ; Should: return the write error and write nothing",
