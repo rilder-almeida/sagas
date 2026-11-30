@@ -1,8 +1,4 @@
 <p align="center">
-  <img src="docs/assets/saga-flow.svg" alt="The signup saga: register, provision, then the pivot charge, then welcome" width="240">
-</p>
-
-<p align="center">
   <a href="https://pkg.go.dev/github.com/rilder-almeida/sagas"><img src="https://pkg.go.dev/badge/github.com/rilder-almeida/sagas.svg" alt="Go Reference"></a>
   <a href="https://github.com/rilder-almeida/sagas/actions/workflows/ci.yml"><img src="https://github.com/rilder-almeida/sagas/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://github.com/rilder-almeida/sagas/actions/workflows/docs.yml"><img src="https://github.com/rilder-almeida/sagas/actions/workflows/docs.yml/badge.svg" alt="Docs"></a>

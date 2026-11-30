@@ -4,6 +4,10 @@ This file lists the notable changes of each release. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Removed
+
+- The README no longer shows the flow diagram at the top. It starts with the badges and the title.
+
 ## [0.2.0] - 2026-11-30
 
 ### Added
