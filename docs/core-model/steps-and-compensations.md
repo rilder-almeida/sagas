@@ -68,7 +68,7 @@ A run stops before its end for one of these causes:
 - The call of a step [fails](../glossary.md#failure) after its attempts.
 - The call of a step ends [unknown](../glossary.md#unknown) after its attempts.
 - The context of the caller ends before the library starts the next step.
-- The output of a step does not encode, or its `Enabled` panics.
+- The output of a step does not encode, the state does not copy before its `Enabled`, or its `Enabled` panics or exits its goroutine.
 - The [journal](../glossary.md#journal) or the secret store does not store an [event](../glossary.md#event) of a step.
 
 If the run stops before the pivot applies, the library undoes the started steps. A pivot that ends unknown counts as applied, so the library does not undo it. If the run stops after the pivot applied, it stops [incomplete](../glossary.md#incomplete). After the pivot, the end of the context of the caller stops the run only at the end of the [grace period](../glossary.md#grace-period). Another [writer](../glossary.md#writer) that appends to the [execution](../glossary.md#execution) first also stops the run, and then the library undoes nothing.

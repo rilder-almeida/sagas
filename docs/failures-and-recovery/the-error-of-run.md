@@ -49,8 +49,8 @@ The `Kind` of a `*sagas.Error` names the fault:
 | `sagas.ErrCallNotRun` | Middleware returned without a run of the call. |
 | `sagas.ErrCallUnfinished` | Middleware returned while the call still ran. |
 | `sagas.ErrCallConcurrent` | Middleware started the call again while it still ran. |
-| `sagas.ErrInvalidState` | The [state](../glossary.md#state) or the output of the step did not encode, so the library refused the copy or the [commit](../glossary.md#commit). |
-| `sagas.ErrJournal` | The journal or the secret store returned an error for the start or the end of a compensation. |
+| `sagas.ErrInvalidState` | The [state](../glossary.md#state) or the output of the step did not encode or decode, so the library refused the copy or the [commit](../glossary.md#commit). |
+| `sagas.ErrJournal` | The journal or the secret store returned an error or panicked for the start or the end of a compensation. |
 | `sagas.ErrGraceEnded` | The [grace period](../glossary.md#grace-period) ended before a compensation began, or while the journal recorded its start or its end. |
 
 ## Read the error
