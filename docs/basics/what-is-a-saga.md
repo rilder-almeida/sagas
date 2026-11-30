@@ -46,7 +46,7 @@ Every enum of the package is a string type whose value is its own lowercase text
 The design follows these papers and articles:
 
 - Garcia-Molina and Salem, ["Sagas"](https://www.cs.cornell.edu/andru/cs711/2002fa/reading/sagas.pdf) (1987), introduce the saga and its compensations.
-- McCaffrey, Kingsbury and Narula, ["Distributed sagas"](https://github.com/aphyr/dist-sagas/blob/master/sagas.pdf) (2016), treat the unknown [outcome](../glossary.md#outcome) of a call as a normal case.
+- McCaffrey, Kingsbury and Narula, ["Distributed sagas"](https://github.com/aphyr/dist-sagas/blob/master/sagas.pdf) (2016), treat the [unknown](../glossary.md#unknown) [outcome](../glossary.md#outcome) of a call as a normal case.
 - Sookocheff, ["Fault tolerance and data consistency using distributed sagas"](https://sookocheff.com/post/architecture/fault-tolerance-and-data-consistency-using-distributed-sagas/) (2018), describes the pattern for services.
 - Mehrotra, Rastogi, Silberschatz and Korth, ["A transaction model for multidatabase systems"](https://doi.org/10.1109/ICDCS.1992.235055) (1992), give the terms compensatable, retriable and pivot.
 

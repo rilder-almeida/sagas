@@ -18,10 +18,10 @@ A compensation does not succeed in each of these cases:
 - It [fails](../glossary.md#failure) after its [attempts](../glossary.md#attempt).
 - It ends [unknown](../glossary.md#unknown) after its attempts.
 - The end of the [grace period](../glossary.md#grace-period) cuts it, before it begins or while it runs. A cut while it runs counts as unknown. [The grace period](grace-period.md) shows it.
-- The [journal](../glossary.md#journal) returns an error for the event of its start or of its end. A refusal because another [writer](../glossary.md#writer) appended first is not this case: the run then stops, and no policy applies.
+- The [journal](../glossary.md#journal) or the secret store does not store the [event](../glossary.md#event) of its start. Or it does not store the event of its end, and the one more try in the same run does not succeed either.
 - Its output does not encode, so the library cannot [commit](../glossary.md#commit) it.
 
-The library gives the same answer in each case.
+The library gives the same answer in each case. A refusal because another [writer](../glossary.md#writer) appended first is not one of these cases: the run then stops, and no policy applies.
 
 ## Run the program
 
@@ -115,7 +115,7 @@ In the `block-all` run, the compensations of `invoice` and `tag` begin together.
 
 ## A run that waits for repair
 
-A run that ends compensation failed is [suspended](../glossary.md#suspended), not finished. The [journal](../glossary.md#journal) records its end with the [event](../glossary.md#event) `sagas.EventSagaSuspended`. The library has no call that resumes a suspended [execution](../glossary.md#execution).
+A run that ends compensation failed is [suspended](../glossary.md#suspended), not finished. The [journal](../glossary.md#journal) records its end with the event `sagas.EventSagaSuspended`. The library has no call that resumes a suspended [execution](../glossary.md#execution).
 
 So a person finishes the undo by hand:
 
