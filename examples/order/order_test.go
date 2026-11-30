@@ -75,11 +75,11 @@ func lastLineRefusingWriter(t *testing.T) sink {
 	go func() {
 		lines := bufio.NewReader(r)
 
-		var got strings.Builder
+		got := make([]string, 0, acceptedLines)
 
 		for range acceptedLines {
 			line, err := lines.ReadString('\n')
-			got.WriteString(line)
+			got = append(got, line)
 
 			if err != nil {
 				break
@@ -87,7 +87,7 @@ func lastLineRefusingWriter(t *testing.T) sink {
 		}
 
 		closeErr := r.CloseWithError(errWriteRefused)
-		read <- pipeRead{text: got.String(), closeErr: closeErr}
+		read <- pipeRead{text: strings.Join(got, ""), closeErr: closeErr}
 	}()
 
 	return sink{writer: w, written: func() string {
