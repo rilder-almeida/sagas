@@ -31,7 +31,7 @@ The library keeps this promise while the process that runs the saga lives. If th
 
 You build a saga once with `sagas.New`. It checks the whole [definition](../glossary.md#definition) and returns every problem it finds as one error. The saga that it returns is fixed, and each call of `Run` starts a new execution of it. Many executions can run at the same time, so one saga value serves every request. A design that configures and runs one object in place cannot run it twice at once. `sagas` avoids that by keeping the definition apart from its runs.
 
-Each saga has one [state](../glossary.md#state) type. Every step reads the state, and the output of a step goes into its own field of the state. The compiler checks the types of the state and of each step. As it builds the saga, `New` checks the rest: each output has exactly one field of its type in the state, and each step method has the right shape. A wrong definition fails at `New`, before any run.
+Each saga has one [state](../glossary.md#state) type. Every step reads the state, and the output of a step goes into its own field of the state. The compiler checks that `Run` gets a pointer to the state of the saga. `New` checks every step as it builds the saga. Each step embeds the state type of the saga. Each output has exactly one field of its type in the state, and each step method has the right shape. A wrong definition fails at `New`, before any run.
 
 The core imports only the Go standard library. A store, a transport or a telemetry system plugs in through a [port](../glossary.md#port), a small interface that the core defines and that you implement. So the library adds no vendor client to your project.
 

@@ -48,7 +48,7 @@ An [attempt](../glossary.md#attempt) that does not [succeed](../glossary.md#succ
 
 ## One typed state
 
-A [saga](../glossary.md#saga) has one state type, and every step reads it. The compiler checks the types of the state and of each step. As it builds the saga, `New` checks the rest: each output has exactly one field of its type in the state, and each step method has the right shape. The rejected design passed the output of each step to the steps after it. In a flow of many steps, the outputs have many types, so that design ends in `any` and type assertions. A `map[string]any` is worse, because its errors appear only at run time.
+A [saga](../glossary.md#saga) has one state type, and every step reads it. The compiler checks that `Run` gets a pointer to the state of the saga. `New` checks every step as it builds the saga. Each step embeds the state type of the saga. Each output has exactly one field of its type in the state, and each step method has the right shape. A wrong [definition](../glossary.md#definition) fails at `New`, before any run. The rejected design passed the output of each step to the steps after it. In a flow of many steps, the outputs have many types, so that design ends in `any` and type assertions. A `map[string]any` is worse, because its errors appear only at run time.
 
 ## A rename of a field
 

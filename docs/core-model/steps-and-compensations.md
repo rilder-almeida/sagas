@@ -49,7 +49,7 @@ If a method has a known name and a wrong shape, `New` refuses the step. A method
 
 ## Why a step is a type
 
-The methods of a type show what a step can do. The compiler checks the types of the state and of each step. As it builds the saga, `New` checks the rest: each output has exactly one field of its type in the state, and each step method has the right shape. The rejected design built a step from functional options. The behavior then spread over closures, one for each option, and each option needed its own check against a repeat.
+The methods of a type show what a step can do. The compiler checks that `Run` gets a pointer to the state of the saga. `New` checks every step as it builds the saga. Each step embeds the state type of the saga. Each output has exactly one field of its type in the state, and each step method has the right shape. A wrong [definition](../glossary.md#definition) fails at `New`, before any run. The rejected design built a step from functional options. The behavior then spread over closures, one for each option, and each option needed its own check against a repeat.
 
 ## Why `Enabled` is a method
 
@@ -71,10 +71,11 @@ The pivot and the steps after it have no compensation. [The pivot](the-pivot.md)
 
 ## What `New` refuses
 
-`New` checks the whole [definition](../glossary.md#definition) and returns every problem that it finds, joined in one error. For the steps and the flow, it refuses:
+`New` checks the whole definition and returns every problem that it finds, joined in one error. For the steps and the flow, it refuses:
 
 - A saga with no step, and a `Sequence` or a `Parallel` with no item.
 - A nil item in the flow, and a value that is not a pointer to a struct that embeds `sagas.Step` or `sagas.Pivot`.
+- A step that embeds `sagas.Step` or `sagas.Pivot` with another state type.
 - Two steps with the same name.
 - A saga name or a step name with a character other than an ASCII letter, a digit, `-`, `_` or `.`.
 - A saga name or a step name that starts with `-`, `_` or `.`.
