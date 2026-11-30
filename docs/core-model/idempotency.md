@@ -9,17 +9,17 @@ tags:
 !!! info "Level: Core model"
     Before this page: [Steps and compensations](steps-and-compensations.md).
 
-This page explains why the library can call a step method twice, and how the idempotency key lets a service see the repeat.
+This page explains why the library can call a [step](../glossary.md#step) method twice. It also explains how the [idempotency key](../glossary.md#idempotency-key) lets a service see the repeat.
 
 ## At least once
 
-The library calls each [action](../glossary.md#action) and each [compensation](../glossary.md#compensation) at least once, and it can call one twice. A retry after a timeout repeats a call. A compensation after an [unknown](../glossary.md#unknown) [outcome](../glossary.md#outcome) runs although the action perhaps never applied. The library cannot know whether the first call changed anything outside. So it asks one thing of each [step](../glossary.md#step) method: a second call has the same effect as the first one. This property is idempotency.
+The library calls each [action](../glossary.md#action) and each [compensation](../glossary.md#compensation) at least once, and it can call one twice. A retry after a timeout repeats a call. A compensation after an [unknown](../glossary.md#unknown) [outcome](../glossary.md#outcome) runs although the action perhaps never applied. The library cannot know whether the first call changed anything outside. So it asks one thing of each step method: a second call has the same effect as the first one. This property is idempotency.
 
 ## The key
 
-The library gives each step an [idempotency key](../glossary.md#idempotency-key). A step method reads it with `sagas.IdempotencyKey(ctx)`, and [middleware](../glossary.md#middleware) reads it with `info.IdempotencyKey()`. The key has the form `saga/execution/step`: the name of the [saga](../glossary.md#saga), the [execution ID](../glossary.md#execution-id) and the name of the step, joined with `/`. In the trip, the `flight` step of `trip-42` gets the key `trip/trip-42/flight`.
+The library gives each step an idempotency key. A step method reads it with `sagas.IdempotencyKey(ctx)`, and [middleware](../glossary.md#middleware) reads it with `info.IdempotencyKey()`. The key has the form `saga/execution/step`: the name of the [saga](../glossary.md#saga), the [execution ID](../glossary.md#execution-id) and the name of the step, joined with `/`. In the trip, the `flight` step of `trip-42` gets the key `trip/trip-42/flight`.
 
-The key is the same on every [attempt](../glossary.md#attempt) of the step. A step that sends the key to its service lets the service see a repeat and return the first result. The key is also the same in the compensation of the step, so the compensation finds the effect to undo with it. The `flight` compensation of the trip cancels by the key, not by the flight ID in the [state](../glossary.md#state). If the reply of the airline got lost, the state holds no flight ID, but the key still finds the booking.
+The key is the same on every [attempt](../glossary.md#attempt) of the step. A step that sends the key to its service lets the service see a repeat and return its first answer. The key is also the same in the compensation of the step, so the compensation finds the effect to undo with it. The `flight` compensation of the trip cancels by the key, not by the flight ID in the [state](../glossary.md#state). If the reply of the airline got lost, the state holds no flight ID, but the key still finds the booking.
 
 The execution ID comes from the state, so a repeated request gets the same key. Use a business value, such as an order number, for the execution ID. A random ID makes each request a new [execution](../glossary.md#execution) with a new key. The saga name is in the key, so two sagas that share a business ID and a step name still send two different keys.
 
@@ -41,7 +41,7 @@ A compensation must be correct in three cases. Each case can happen in productio
 2. The compensation runs twice. A retry repeats it, and the second run has the same effect as the first.
 3. The action lands after its compensation. A slow call that the library gave up on still reaches the service later. The compensation tolerates this, usually because the service refuses an action whose key it already canceled. The trip services answer `errCanceled` for this case.
 
-`sagastest` runs the three cases on each compensation of your saga, as the page on testing a saga shows.
+`sagastest` runs the three cases on each compensation of your saga, as [Test a saga](test-a-saga.md) shows.
 
 ## Sources
 

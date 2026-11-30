@@ -9,11 +9,11 @@ tags:
 !!! info "Level: Core model"
     Before this page: [Book a trip](book-a-trip.md).
 
-This page explains what a step is in code and what each of its methods does. It also tells you which steps the library compensates.
+This page explains what a [step](../glossary.md#step) is in code and what each of its methods does. It also tells you which steps the library compensates.
 
 ## A step is a type
 
-A [step](../glossary.md#step) is a pointer to a type of your own. The type embeds `sagas.Step[S, R]`, where `S` is the [state](../glossary.md#state) type and `R` is the type of the output of the step. The type of the [pivot](../glossary.md#pivot) embeds `sagas.Pivot[S, R]` instead. A step keeps its outside services in its own fields, such as the `airline` field of the `flight` step in the trip.
+A step is a pointer to a type of your own. The type embeds `sagas.Step[S, R]`, where `S` is the [state](../glossary.md#state) type and `R` is the type of the output of the step. The type of the [pivot](../glossary.md#pivot) embeds `sagas.Pivot[S, R]` instead. A step keeps its outside services in its own fields, such as the `airline` field of the `flight` step in the trip.
 
 The settings of a step are the fields of the embedded `sagas.Step`:
 
@@ -38,7 +38,7 @@ A step has methods with fixed names. `sagas.New` finds each method by its name a
 |---|---|---|
 | `Execute` | `Execute(ctx, s S) (R, error)`. For the output `sagas.None`: `Execute(ctx, s S) error`. | The action. Every step has one. Its output goes into the field of the state that has the type `R`. |
 | `Compensate` | `Compensate(ctx, s S) error`. For an output other than `sagas.None`, also `Compensate(ctx, s S) (R, error)`. | Optional. It undoes the effect of the action. The first shape puts the output field back to its value before the step. The second shape sets the output field to the value that it returns. |
-| [`Enabled`](../glossary.md#enabled) | `Enabled(ctx, s S) bool` | Optional. It decides from the state whether the step runs. A step whose `Enabled` returns false is a [skipped step](../glossary.md#skipped-step). |
+| [`Enabled`](../glossary.md#enabled) | `Enabled(ctx, s S) bool` | Optional. It decides from the state whether the step runs. A step whose `Enabled` returns false is a [skipped step](../glossary.md#skipped-step). [Run a step only for some requests](conditional-steps.md) shows how. |
 | `Wrap` | `Wrap(ctx, info, call) error` | Optional. It is [middleware](../glossary.md#middleware) for this one step. It runs inside the middleware of the saga, next to the call. |
 
 Each method gets the state by value. `Execute` and `Compensate` both get the input of the step and any output of `Execute`. A method changes the state only through the output that it returns.
@@ -80,4 +80,4 @@ The pivot and the steps after it have no compensation. [The pivot](the-pivot.md)
 - Two steps that have the same output type and can run at the same time.
 - An unknown `FailurePolicy`.
 
-The pivot has rules of its own, on [the pivot](the-pivot.md). The state type has rules too, on the state page later on this level.
+The pivot has rules of its own, on [the pivot](the-pivot.md). The state type has rules too, on [the state](the-state.md).

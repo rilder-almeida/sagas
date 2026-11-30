@@ -27,6 +27,10 @@ nav = [
     { "Steps and compensations" = "core-model/steps-and-compensations.md" },
     { "The pivot" = "core-model/the-pivot.md" },
     { "Idempotency" = "core-model/idempotency.md" },
+    { "The state" = "core-model/the-state.md" },
+    { "Run a step only for some requests" = "core-model/conditional-steps.md" },
+    { "Isolation" = "core-model/isolation.md" },
+    { "Test a saga" = "core-model/test-a-saga.md" },
   ] },
   { "Failures and recovery" = [
     "failures-and-recovery/index.md",

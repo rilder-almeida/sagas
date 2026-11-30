@@ -51,7 +51,7 @@ The [state](../glossary.md#state) holds the trip request, and one field for the 
 --8<-- "examples/trip/trip.go:state"
 ```
 
-The field tagged `sagas:"id"` holds the [execution ID](../glossary.md#execution-id). Here it is the trip ID, so two requests for `trip-42` name the same [execution](../glossary.md#execution). Each output has its own named type, such as `flightID`, and exactly one field of the state holds it. The state page, later on this level, explains these rules.
+The field tagged `sagas:"id"` holds the [execution ID](../glossary.md#execution-id). Here it is the trip ID, so two requests for `trip-42` name the same [execution](../glossary.md#execution). Each output has its own named type, such as `flightID`, and exactly one field of the state holds it. [The state](the-state.md) explains these rules.
 
 ## 3. The steps
 
@@ -109,6 +109,6 @@ $ go test ./examples/trip
 ok  	github.com/rilder-almeida/sagas/examples/trip	0.363s
 ```
 
-The tests inject a failure, a lost reply and a panic into the trip, and they run the test suites of `sagastest` on it. The page on testing a saga, later on this level, shows that file, and how to write the same tests for your own saga.
+The tests inject a failure, a lost reply and a panic into the trip, and they run the test suites of `sagastest` on it. [Test a saga](test-a-saga.md) shows that file, and how to write the same tests for your own saga.
 
 Next, read [steps and compensations](steps-and-compensations.md).

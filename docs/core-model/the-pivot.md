@@ -9,17 +9,17 @@ tags:
 !!! info "Level: Core model"
     Before this page: [Steps and compensations](steps-and-compensations.md).
 
-This page explains the pivot, the two zones around it, and what the library does at each side of it.
+This page explains the [pivot](../glossary.md#pivot), the two [zones](../glossary.md#zone) around it, and what the library does at each side of it.
 
 ## A step that you cannot undo
 
-Some effects have no undo. A payment that left the bank, an email that went out, a parcel that shipped: a compensation for these effects is only a new fact, and sometimes no such fact exists. The [pivot](../glossary.md#pivot) is the step where a [saga](../glossary.md#saga) passes this point of no return. Its call is atomic: it applies whole or not at all. In the trip, the `charge` step is the pivot.
+Some effects have no undo. A payment that left the bank, an email that went out, a parcel that shipped: a [compensation](../glossary.md#compensation) for these effects is only a new fact, and sometimes no such fact exists. The pivot is the [step](../glossary.md#step) where a [saga](../glossary.md#saga) passes this point of no return. Its call is atomic: it applies whole or not at all. In the trip, the `charge` step is the pivot.
 
 ## The zones
 
-The pivot splits a saga into two [zones](../glossary.md#zone):
+The pivot splits a saga into two zones:
 
-- The [compensable zone](../glossary.md#compensable-zone) holds the [steps](../glossary.md#step) before the pivot. In a saga with no pivot, it holds every step.
+- The [compensable zone](../glossary.md#compensable-zone) holds the steps before the pivot. In a saga with no pivot, it holds every step.
 - The [forward-only zone](../glossary.md#forward-only-zone) holds the steps after the pivot.
 
 ```mermaid
@@ -37,7 +37,7 @@ flowchart LR
 
 ## Before the pivot
 
-If a step of the compensable zone [fails](../glossary.md#failure) or ends [unknown](../glossary.md#unknown), the library runs the [compensations](../glossary.md#compensation) of the started steps in reverse order. If the pivot itself fails, it did not apply, so the library undoes the compensable zone too.
+If a step of the compensable zone [fails](../glossary.md#failure) or ends [unknown](../glossary.md#unknown), the library runs the compensations of the started steps in reverse order. If the pivot itself fails, it did not apply, so the library undoes the compensable zone too.
 
 ## At the pivot
 
