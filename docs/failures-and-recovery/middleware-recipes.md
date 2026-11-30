@@ -27,7 +27,7 @@ You can put middleware in two places:
 - To wrap every step of a saga, pass it to `sagas.WithMiddleware` in `sagas.New`. The option can repeat. The first middleware is the outermost one.
 - To wrap one step, give the step type a `Wrap` method with the same signature. It runs inside the middleware of the saga, next to the call.
 
-## What the library does with the result of Wrap
+## What the library does with the error of Wrap
 
 `Wrap` can return without a run of `call`. The attempt then ends with the error that `Wrap` returns:
 
@@ -57,7 +57,9 @@ So the time that your middleware takes counts in the timeout of the attempt. [Re
 
 Middleware carries a concern that has three properties. It acts on one call. It needs neither the order of the steps nor the state. It changes from one application to the next. Logging, a rate limit and a circuit breaker are examples. Everything else stays in the core.
 
-The core limits the steps of one run with `sagas.WithMaxConcurrency`. [Parallel steps](parallel-steps.md) explains it. A limit across runs, or across several sagas, is middleware, such as the rate limit below.
+The core limits the steps of one run with `sagas.WithMaxConcurrency`. [Parallel steps](parallel-steps.md) explains it.
+
+A limit on the calls that run at the same time across runs, or across several sagas, is middleware that your application writes. For example, a buffered channel can hold one slot for each call: each call takes a slot and gives it back at its end. The rate limit below limits the rate of the calls, not how many of them run at the same time. It shows the shape of such a middleware.
 
 ## Run the program
 

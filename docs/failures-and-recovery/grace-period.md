@@ -78,11 +78,11 @@ flowchart LR
   grace --> cut["t plus the period: the library cuts each running call"]
 ```
 
-If the grace period ends during backward recovery, the run ends compensation failed. If it ends during forward recovery, the run ends [incomplete](../glossary.md#incomplete). In both cases, `errors.Is(err, sagas.ErrGraceEnded)` is true. [How a run ends](../core-model/the-pivot.md#how-a-run-ends) gives the four ends of a run.
+If the grace period ends during [backward recovery](../glossary.md#backward-recovery), the run ends compensation failed. If it ends during [forward recovery](../glossary.md#forward-recovery), the run ends [incomplete](../glossary.md#incomplete). In both cases, `errors.Is(err, sagas.ErrGraceEnded)` is true. [How a run ends](../core-model/the-pivot.md#how-a-run-ends) gives the four ends of a run.
 
 ## The journal after the end
 
-A call can return after the end of the grace period. The [journal](../glossary.md#journal) can then miss its outcome, because the appends also run on the grace context. `Run` still reports the call in its [result](../glossary.md#result).
+A call can return after the end of the grace period. The [journal](../glossary.md#journal) can then miss its [outcome](../glossary.md#outcome), because the appends also run on the grace context. `Run` still reports the call in its [result](../glossary.md#result).
 
 For the same reason, the journal can lack the end [event](../glossary.md#event) of the run. Then the result of `Run` is the complete source, and the journal is not.
 

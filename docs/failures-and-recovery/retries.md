@@ -55,15 +55,15 @@ A [retry policy](../glossary.md#retry-policy) sets how many attempts a call gets
 
 The zero value of `sagas.RetryPolicy` makes three attempts. The first delay is 200 milliseconds, and each delay doubles, up to 30 seconds. Each delay is a random value between zero and that computed value. `NoJitter: true` turns off the random part. `sagas.NoRetry()` returns a `RetryPolicy` of one attempt. It does not change `RecoveryPolicy`.
 
-The zero value of `sagas.RecoveryPolicy` sets no limit on the attempts. Its delays work as in `RetryPolicy`. The reason: a compensation that stops leaves the undo for a person, and a step after the pivot cannot go back. So the library tries again until the call succeeds.
+The zero value of `sagas.RecoveryPolicy` sets no limit on the attempts. Its delays work as in `RetryPolicy`. The reason: a compensation that stops leaves the undo for a person, and a step after the pivot cannot go back. So the library tries again until the call succeeds or one of the rules of [When the retries stop](#when-the-retries-stop) applies.
 
-A zero `AttemptTimeout` means `sagas.DefaultAttemptTimeout`, 30 seconds. An attempt that passes its timeout ends unknown. The library then retries it under the same policy.
+A zero `AttemptTimeout` means `sagas.DefaultAttemptTimeout`, 30 seconds. An attempt that passes its timeout ends unknown. The policy then decides whether the library tries again.
 
-`sagas.New` refuses a `RetryPolicy` or an `AttemptTimeout` on a step after the pivot, because `RecoveryPolicy` governs that step. It also refuses a `RecoveryPolicy` on a step before the pivot that has no `Compensate`. A negative value is refused too.
+`sagas.New` refuses a `RetryPolicy` or an `AttemptTimeout` on a step after the pivot, because `RecoveryPolicy` governs that step. It also refuses a `RecoveryPolicy` on a step before the pivot that has no `Compensate`. It refuses a negative timeout, delay or multiplier, a `Multiplier` between 0 and 1, and a `Max` below `Initial`. `Attempts` accepts `sagas.UnlimitedAttempts`, which is -1 and sets no limit. `New` refuses an `Attempts` value below it.
 
 ## When the retries stop
 
-The retries of a call stop at the first of these events:
+The retries of a call stop at the first of these conditions:
 
 - The call succeeds.
 - The attempts of the policy run out.
@@ -77,7 +77,7 @@ A step before the pivot retries on the context of the caller. When that context 
 ## Size the retries
 
 1. Keep the zero `RetryPolicy` for a step that calls a service with short outages. Raise `Attempts` for a service that needs more time to come back.
-2. If the action of a step runs longer than 30 seconds, set its own `AttemptTimeout`. Otherwise each attempt ends unknown after 30 seconds, and before the pivot the library compensates the step.
+2. If the action of a step runs longer than 30 seconds, set its own `AttemptTimeout`. Otherwise each attempt ends unknown after 30 seconds. Before the pivot, after the last attempt, the library compensates the step.
 3. Set `RecoveryPolicy.AttemptTimeout` the same way for a slow compensation, such as a refund that takes more time than the charge.
 4. Keep the zero `RecoveryPolicy` unless a person must look at a stuck compensation sooner. If you set `Attempts`, a compensation that runs out of attempts ends the run [compensation failed](../glossary.md#compensation-failed). An action after the pivot that runs out of attempts ends the run [incomplete](../glossary.md#incomplete).
 5. Compare the time of the [recovery](../glossary.md#recovery) calls with the grace period. One recovery attempt takes at most its timeout plus the delay before it. At the end of the grace period, the library cuts the running attempt and starts no new one.
@@ -86,7 +86,7 @@ A step before the pivot retries on the context of the caller. When that context 
 
 After the context of the caller ends, the grace period starts. If that context never ends, no clock stops the recovery calls. A compensation with the zero `RecoveryPolicy` then retries through an outage for as long as it lasts, and `Run` waits for it.
 
-So give the context of `Run` a deadline, for example with `context.WithTimeout`. If every step, every compensation and the [journal](../glossary.md#journal) honor their context, a run then takes at most that deadline plus the grace period. [The grace period](grace-period.md) shows a run with a deadline.
+So give the context of `Run` a deadline, for example with `context.WithTimeout`. Every step, every compensation and the [journal](../glossary.md#journal) must honor their context. A run then takes at most that deadline plus the grace period, unless a step runs another [saga](../glossary.md#saga). [A saga inside a step](grace-period.md#a-saga-inside-a-step) explains that case. [The grace period](grace-period.md) shows a run with a deadline.
 
 ## Retries and idempotency
 

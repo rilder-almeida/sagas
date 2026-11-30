@@ -9,7 +9,7 @@ tags:
 !!! info "Level: Failures and recovery"
     Before this page: [Parallel steps](parallel-steps.md) and [The error of Run](the-error-of-run.md).
 
-A [compensation](../glossary.md#compensation) can [fail](../glossary.md#failure) after its [attempts](../glossary.md#attempt). This page tells you what the library then does with the other compensations, and what a person must do next.
+A [compensation](../glossary.md#compensation) can [fail](../glossary.md#failure) or end [unknown](../glossary.md#unknown) after its [attempts](../glossary.md#attempt). The end of the [grace period](../glossary.md#grace-period) cuts a compensation that still runs, and that cut counts as unknown. [The grace period](grace-period.md) shows it. This page tells you what the library then does with the other compensations, and what a person must do next.
 
 ## Run the program
 
@@ -52,15 +52,15 @@ block-all: compensation-failed, pending: [reserve invoice pack], compensated: [t
 
 ## The three policies
 
-The `FailurePolicy` field of a step sets the answer of the saga to a failed compensation of that step:
+The compensation of a step can fail or end unknown after its attempts. The `FailurePolicy` field of the step sets the answer of the saga:
 
-- [`Block`](../glossary.md#block), the default, blocks every compensation that waits on the failed one. It also blocks a compensation that waits on it through a step with no `Compensate`. The other branches go on. In the `block` run, `reserve` waits on `invoice`, so the library blocks it. `pack` and `tag` are in the other branch, and the library compensates them.
+- [`Block`](../glossary.md#block), the default, blocks every compensation that waits on that one. It also blocks a compensation that waits on it through a step with no `Compensate`. The other branches go on. In the `block` run, `reserve` waits on `invoice`, so the library blocks it. `pack` and `tag` are in the other branch, and the library compensates them.
 - `Continue` goes on with the compensations that remain. In the `continue` run, only `invoice` stays undone.
 - [`BlockAll`](../glossary.md#blockall) blocks every compensation that did not start. In the `block-all` run, the compensation of `tag` already ran, so the library compensated it. `pack` and `reserve` did not start, so the library blocks them.
 
 No policy cancels a compensation that already runs. `sagas.New` refuses a `FailurePolicy` on a step with no `Compensate`.
 
-Each policy ends the run [compensation failed](../glossary.md#compensation-failed). `RunError.Pending` lists each step whose compensation failed or was blocked. [The error of Run](the-error-of-run.md) explains how to read it.
+Each policy ends the run [compensation failed](../glossary.md#compensation-failed). `RunError.Pending` lists each step whose compensation failed, ended unknown or was blocked. [The error of Run](the-error-of-run.md) explains how to read it.
 
 ## The pace of the compensations
 
@@ -98,8 +98,8 @@ In the `block-all` run, the compensations of `invoice` and `tag` begin together.
 [The 1987 paper on sagas](../basics/what-is-a-saga.md#papers) stops the whole saga on a stuck compensation, and hands it to a person for repair. It orders the compensations only through the forks and joins of the saga.
 
 - `BlockAll` matches the stuck saga of the paper.
-- `Block` applies the order of the paper to each branch: the compensations that wait on the failed one stop, and the other branches go on.
-- `Continue` departs from the paper. It is for a system where undoing the rest is worth more than stopping. It can undo an earlier step while a later step stays done.
+- `Block` applies the order of the paper to each branch: the compensations that wait on the stuck one stop, and the other branches go on.
+- `Continue` does not stop on a stuck compensation, so it can undo an earlier step while a later step stays done.
 
 ## A run that waits for repair
 
@@ -108,5 +108,5 @@ A run that ends compensation failed is [suspended](../glossary.md#suspended), no
 So a person finishes the undo by hand:
 
 1. Read `RunError.Pending`, or the events of the execution in the journal, to find the steps that stay undone.
-2. Repair the cause of the failed compensation.
-3. Undo the effect of each pending step in the outside service, in the reverse order of the flow.
+2. Repair the cause of the stuck compensation.
+3. Undo the effect of each [pending](../glossary.md#pending) step in the outside service, in the reverse order of the flow.
