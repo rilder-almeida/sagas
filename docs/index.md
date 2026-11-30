@@ -1,8 +1,5 @@
 # sagas
 
-`sagas` is a Go library that runs a saga. A saga is a series of steps that either all finish or all undo.
+`sagas` is a Go library that runs a saga. A [saga](glossary.md) is a series of steps. When a step fails, `sagas` undoes the steps that ran, but past the [pivot](glossary.md) it completes the saga instead.
 
-The site has two ways in:
-
-- [Learn in order](basics/index.md): start with the basics and read each level in turn.
-- [I have a task](tasks.md): find the page that answers your question.
+To learn in order, start with [the basics](basics/index.md) and read each level in turn. If you have a task, find the page that answers your question in [the task list](tasks.md).
