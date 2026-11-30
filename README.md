@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/saga-flow.svg" alt="The signup saga: register, provision, then the pivot charge, then welcome" width="100%">
+  <img src="docs/assets/saga-flow.svg" alt="The signup saga: register, provision, then the pivot charge, then welcome" width="240">
 </p>
 
 <p align="center">
@@ -113,7 +113,7 @@ func newSaga(accounts *store) (*sagas.Saga[account], error) {
 }
 ```
 
-`Run` returns nil, or a `*sagas.RunError` that says how the run ended and what is left.
+`Run` returns `nil`, or a `*sagas.RunError` that says how the run ended and what is left.
 
 ```go
 	accounts := []account{
