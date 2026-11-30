@@ -122,10 +122,6 @@ linters:
         linters:
           - gocritic
         text: hugeParam
-    paths:
-      - vendor$
-      - third_party$
-      - testutils$
 
   settings:
     cyclop:
@@ -232,6 +228,3 @@ formatters:
         clothe-returns: true
   exclusions:
     generated: lax
-    paths:
-      - third_party$
-      - builtin$
