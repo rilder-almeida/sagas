@@ -55,6 +55,7 @@ This file lists the notable changes of each release. The format follows [Keep a 
 - `sagastest.TestCompensations`, `sagastest.TestPivot` and the cases of `sagastest.CompensationCases` and `sagastest.PivotCases` build the saga with `sagas.WithMaxConcurrency(1)`. Each case runs one step or compensation at a time.
 - `sagastest.Fail`, `sagastest.Unknown` and `sagastest.Panic` panic on a nil `sagastest.FaultOption`, and on a repeated `sagastest.OnPhase` or `sagastest.OnAttempts`.
 - The package doc links the docs site and its glossary. Before, it linked the tutorial page of the repository. It also says what the library does past the pivot: it never undoes, and it retries the remaining steps.
+- The README is new. It shows the flow as a diagram, the features and short parts of the quickstart program. A toggle holds the full program. It names the limits of a saga and the cases where a saga is the wrong tool, and it links to the docs site. Before, it held the full trip program and the contract text.
 - `golangci-lint`, `actionlint`, `govulncheck` and `gorelease` run through `go tool`. Their versions are pinned in module files under `tools/`, apart from the library module. `task lint` also checks the workflows with `actionlint`.
 
 ### Removed
