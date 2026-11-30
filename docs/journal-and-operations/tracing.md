@@ -22,7 +22,7 @@ Write middleware that opens one span for each [attempt](../glossary.md#attempt):
 5. End the span, and return the error of `call` unchanged.
 6. Pass the middleware to `sagas.New` with `sagas.WithMiddleware`.
 
-The program `examples/observability` has a `tracer` of its own, with only the standard library. A span holds a name and the name of its parent. Its name holds only the step, the phase and the attempt. When the span ends, the `tracer` prints one line. A real tracer, such as an OpenTelemetry tracer, takes the place of this `tracer` in production:
+The program `examples/observability` has a `tracer` of its own, with only the standard library. A span holds a name and the name of its parent. The name of an attempt span holds only the [step](../glossary.md#step), the [phase](../glossary.md#phase) and the attempt. When the span ends, the `tracer` prints one line. A real tracer, such as an OpenTelemetry tracer, takes the place of this `tracer` in production:
 
 ```go
 --8<-- "examples/observability/observability.go:spans"
@@ -51,4 +51,4 @@ span saga order, parent none: ok
 
 ## Why one span for each attempt
 
-The retries of the [retry policy](../glossary.md#retry-policy) run outside your middleware. So the library calls `Wrap` once for each attempt, and no middleware covers a whole [step](../glossary.md#step). The wait between two attempts appears in no attempt span. The [OpenTelemetry conventions for HTTP client spans](https://opentelemetry.io/docs/specs/semconv/http/http-spans/) take the same view: one span for each attempt of a request, and no HTTP client span that covers all the attempts.
+The retries of the [retry policy](../glossary.md#retry-policy) run outside your middleware. So the library calls `Wrap` once for each attempt, and no middleware covers a whole step. The wait between two attempts appears in no attempt span. The [OpenTelemetry conventions for HTTP client spans](https://opentelemetry.io/docs/specs/semconv/http/http-spans/) take the same view: one span for each attempt of a request, and no HTTP client span that covers all the attempts.
