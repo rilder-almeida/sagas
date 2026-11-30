@@ -270,13 +270,14 @@ func Test_tracer_Wrap(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name      string
-		outer     string
-		info      sagas.CallInfo
-		callErr   error
-		newWriter writerFactory
-		wantLine  string
-		wantErr   error
+		name         string
+		outer        string
+		info         sagas.CallInfo
+		callErr      error
+		newWriter    writerFactory
+		wantLine     string
+		wantErr      error
+		wantWriteErr error
 	}{
 		{
 			name: "[Success] When: a saga span holds the call and it succeeds ; " +
@@ -296,10 +297,10 @@ func Test_tracer_Wrap(t *testing.T) {
 			wantErr:   errRefused,
 		},
 		{
-			name:      "[Fail] When: the writer fails ; Should: return the call result and keep the write error",
-			info:      sagas.CallInfo{Saga: "s", Execution: "e-3", Step: "c", Phase: sagas.PhaseExecute, Attempt: 1},
-			newWriter: failingWriter,
-			wantErr:   syscall.EBADF,
+			name:         "[Fail] When: the writer fails ; Should: return the call result and keep the write error",
+			info:         sagas.CallInfo{Saga: "s", Execution: "e-3", Step: "c", Phase: sagas.PhaseExecute, Attempt: 1},
+			newWriter:    failingWriter,
+			wantWriteErr: syscall.EBADF,
 		},
 	}
 
@@ -315,10 +316,10 @@ func Test_tracer_Wrap(t *testing.T) {
 				ctx, _ = startSpan(ctx, tt.outer)
 			}
 
-			callErr := spans.Wrap(ctx, tt.info, func(context.Context) error { return tt.callErr })
+			err := spans.Wrap(ctx, tt.info, func(context.Context) error { return tt.callErr })
 
-			require.ErrorIs(t, errors.Join(callErr, spans.failure()), tt.wantErr)
-			require.ErrorIs(t, callErr, tt.callErr)
+			require.ErrorIs(t, err, tt.wantErr)
+			require.ErrorIs(t, spans.failure(), tt.wantWriteErr)
 			assert.Equal(t, tt.wantLine, out.written())
 		})
 	}
