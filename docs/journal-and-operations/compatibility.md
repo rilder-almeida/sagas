@@ -18,6 +18,7 @@ From `v0.1.0` on, a release follows these rules:
 - A patch release, such as `v0.1.1`, never breaks the Go API, a stored format or a documented behavior.
 - Before `v1.0.0`, a minor release, such as `v0.2.0`, can break. The changelog lists each break under `### Breaking`, with the old form, the new form and how to move.
 - If the old form can keep working, it stays for a time first. Its godoc then starts a paragraph with `Deprecated:` and names the new form.
+- A stored format changes only together with a higher `sagas.EventVersion`.
 - From `v1.0.0` on, a break needs a new module path that ends in `/v2`.
 
 A stored format is data that a [journal](../glossary.md#journal) keeps and a reader reads later. These are the stored formats:
@@ -59,7 +60,7 @@ If the journal outlives the process, also set `Name` on each step. A rename of t
 
 ## Go 1.27
 
-The module requires Go 1.27, because the rules of the state use the `encoding/json/v2` package of that release. Users on Go 1.26 cannot import the module.
+The module requires Go 1.27, because the rules of the state use the `encoding/json/v2` package of that release. The Go 1.26 toolchain cannot build the module. With the default `GOTOOLCHAIN=auto`, the `go` command downloads a newer toolchain.
 
 ## The old tags
 

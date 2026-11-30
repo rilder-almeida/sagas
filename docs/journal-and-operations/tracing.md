@@ -38,4 +38,4 @@ The context of each call keeps the values of the context of `Run`. This holds al
 
 ## Why one span for each attempt
 
-The retries of the [retry policy](../glossary.md#retry-policy) run outside your middleware. So the library calls `Wrap` once for each attempt, and no middleware covers a whole [step](../glossary.md#step). The wait between two attempts appears in no span. The [OpenTelemetry conventions for HTTP client spans](https://opentelemetry.io/docs/specs/semconv/http/http-spans/) take the same view: one span for each attempt of a request, and no span that covers all the attempts.
+The retries of the [retry policy](../glossary.md#retry-policy) run outside your middleware. So the library calls `Wrap` once for each attempt, and no middleware covers a whole [step](../glossary.md#step). The wait between two attempts appears in no attempt span. The [OpenTelemetry conventions for HTTP client spans](https://opentelemetry.io/docs/specs/semconv/http/http-spans/) take the same view: one span for each attempt of a request, and no HTTP client span that covers all the attempts.

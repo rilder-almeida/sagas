@@ -51,7 +51,7 @@ The journal value holds a lock and an `os.Root`, the directory of the files:
 
 ## How do I write `Append`?
 
-The library calls `Append` once for each event, and once more for a [resend](../glossary.md#resend). Write it this way:
+The library calls `Append` once for each event, and again for each [resend](../glossary.md#resend). Write it this way:
 
 1. Call `sagas.CheckEvent` on the event, and return its error. It refuses a nil event, a sequence number below 1 and a `Version` that this release does not accept.
 2. If the context is done, store nothing and return its error.

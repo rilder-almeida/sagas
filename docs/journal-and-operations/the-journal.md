@@ -15,7 +15,7 @@ This page explains what the [journal](../glossary.md#journal) records, why the l
 
 The journal is the append-only record of what an [execution](../glossary.md#execution) intends and did. Each record is an [event](../glossary.md#event). The library never removes, changes or acknowledges an event. The journal is a [port](../glossary.md#port): `sagas.Journal` has one method, `Append`.
 
-Each run begins with the [saga-started event](../glossary.md#saga-started-event). Each [step](../glossary.md#step) then gets a `step-started` event before its call, and one event for its [outcome](../glossary.md#outcome) after the call. A [skipped step](../glossary.md#skipped-step) gets one `step-skipped` event instead. Each [compensation](../glossary.md#compensation) gets the same pair of events, or one `compensation-blocked` event. The last event is `saga-finished` or `saga-suspended`. A [suspended](../glossary.md#suspended) run, one that waits for a person, ends with `saga-suspended`. [How a run ends](../core-model/the-pivot.md#how-a-run-ends) gives the four ends.
+Each run begins with the [saga-started event](../glossary.md#saga-started-event). Each [step](../glossary.md#step) then gets a `step-started` event before its call, and one event for its [outcome](../glossary.md#outcome) after the call. A [skipped step](../glossary.md#skipped-step) gets one `step-skipped` event instead. Each [compensation](../glossary.md#compensation) gets the same pair of events, or one `compensation-blocked` or `compensation-failed` event. If the journal records the end, the last event is `saga-finished` or `saga-suspended`. A [suspended](../glossary.md#suspended) run, one that waits for a person, ends with `saga-suspended`. [How a run ends](../core-model/the-pivot.md#how-a-run-ends) gives the four ends. It also gives the two rare cases: the journal did not record the end, or another call owns the execution. In both cases, no end event follows.
 
 A run writes events and never reads them back. Your own code reads them through `sagas.EventReader`, a second port with one method, `Events`.
 
@@ -25,7 +25,7 @@ The library writes the intent of each call before it runs the call. If the journ
 
 If the journal does not store the outcome of a step, the library counts the step as [unknown](../glossary.md#unknown). Before the [pivot](../glossary.md#pivot), it then undoes the step with the others. A pivot that [failed](../glossary.md#failure) is the one exception. A failure means that the pivot did not apply. The pivot counts as failed whether or not the journal stores its event.
 
-If the journal does not store the start or the end of a compensation, that compensation does not [succeed](../glossary.md#success). [The cases](../failures-and-recovery/compensation-failures.md#the-cases) lists it with the others.
+The append of the start or the end of a compensation can return an error. That compensation then does not [succeed](../glossary.md#success), unless a resend of that same event succeeds right after. [The cases](../failures-and-recovery/compensation-failures.md#the-cases) lists it with the others.
 
 The other design goes on in memory while the journal is down. It leaves a silent gap in the record, and a person who reads the journal later sees less than what happened.
 
@@ -33,7 +33,7 @@ The other design goes on in memory while the journal is down. It leaves a silent
 
 Each event carries a sequence number in `Event.Seq`, from 1 in each execution, and a [writer token](../glossary.md#writer-token). The journal stores an event only at the next number of its execution. This rule is the [expected sequence](../glossary.md#expected-sequence).
 
-If the number is taken, the journal refuses the event. At number 1, the error wraps `sagas.ErrExecutionExists`. At a later number, it wraps `sagas.ErrConcurrentWriter`. The [writer](../glossary.md#writer) that gets the refusal stops and undoes nothing, because the other writer owns the execution.
+If the number holds a different event, the journal refuses the event. At number 1, the error wraps `sagas.ErrExecutionExists`. At a later number, it wraps `sagas.ErrConcurrentWriter`. The [writer](../glossary.md#writer) that gets the refusal stops and undoes nothing after the refusal, because the other writer owns the execution. A compensation that ended before the refusal stays done.
 
 The rule is a condition on the write. It is not an acknowledgment.
 
@@ -58,11 +58,11 @@ A resend can store a `step-started` event for a step that never ran, because the
 
 ## When the result owes more than the journal
 
-After an append that returned an error, the [result](../glossary.md#result) of `Run` and the journal can disagree. `RunError.Pending` can list more [pending](../glossary.md#pending) steps than the journal shows, and never fewer. The library keeps each decision that it made. The other design changes an earlier decision to match a late event. But a [`BlockAll`](../glossary.md#blockall) policy that already blocked the other compensations cannot take that back.
+After an append that returned an error, the [result](../glossary.md#result) of `Run` and the journal can disagree. `RunError.Pending` can list more [pending](../glossary.md#pending) steps than the journal shows, and never fewer. The library keeps each decision that it made. The other design changes an earlier decision to match a late event. But a [`BlockAll`](../glossary.md#blockall) policy that already [blocked](../glossary.md#block) the other compensations cannot take that back.
 
-A repeat of a compensation that the journal shows as done is safe. Each compensation is idempotent: a second call has the same effect as the first.
+A repeat of a compensation that the journal shows as done is safe. Each compensation must be idempotent: a second call has the same effect as the first.
 
-One shape of the journal looks odd. A compensation succeeds, but the append of its end returns an error, and the resend right after it returns an error too. The library then counts that compensation as one that does not succeed, and the run ends [compensation failed](../glossary.md#compensation-failed). A later append resends the event, and this time the journal stores it. So the journal can end with `saga-suspended` while it shows a `compensation-succeeded` event for each [compensable step](../glossary.md#compensable-step), and nothing owed. The result of `Run` still lists the step in `Pending`. This is one case of the rule above: the result owes more than the journal.
+One shape of the journal looks odd. A compensation succeeds, but the append of its end returns an error, and the resend right after it returns an error too. The library then counts that compensation as one that does not succeed, and the run ends [compensation failed](../glossary.md#compensation-failed). A later append resends the event, and this time the journal stores it. So the journal can end with `saga-suspended` while it shows a `compensation-succeeded` event for each [compensable step](../glossary.md#compensable-step) that ran, and nothing owed. The result of `Run` still lists the step in `Pending`. This is one case of the rule above: the result owes more than the journal.
 
 One case goes the other way. A resend stores the `step-started` event of a step that never ran, and the append of its closing failure returns an error. If no later append stores that closing failure, the journal shows a step that started and has no end. Its outcome looks unknown. Here the result of `Run` is the accurate source, because the step never ran. Before you repeat such a step from the journal, read the result of `Run`.
 
