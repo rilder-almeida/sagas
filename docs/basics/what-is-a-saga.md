@@ -21,7 +21,7 @@ A saga is not a database transaction. No lock holds the steps together, and othe
 
 ## The pivot
 
-The pivot is the point of no return, one step that applies whole or not at all. Before it, a step that fails or ends unknown undoes the steps that ran. If the pivot itself fails, it did not apply, so the library undoes the steps before it too. After the pivot [succeeds](../glossary.md#success), the library never undoes anything. It retries the remaining steps. If they still fail, the run stops incomplete for a person to finish.
+The pivot is the point of no return, one step that applies whole or not at all. Before it, a step that fails or ends unknown undoes the steps that ran. If the pivot itself fails, it did not apply, so the library undoes the steps before it too. After the pivot [succeeds](../glossary.md#success), the library never undoes anything. It retries the remaining steps. If they still fail or end unknown, the run stops incomplete for a person to finish.
 
 ## The promise holds while the process lives
 

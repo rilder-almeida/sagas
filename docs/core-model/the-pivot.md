@@ -45,7 +45,7 @@ An unknown [outcome](../glossary.md#outcome) of the pivot is different from a fa
 
 ## After the pivot
 
-After the pivot [succeeds](../glossary.md#success), the library never undoes anything. It retries each remaining step under `Step.RecoveryPolicy`, whose zero value sets no limit on the attempts. A [permanent error](../glossary.md#permanent-error), a panic or the end of the grace period stops the retries of a step. If the last attempt that `RecoveryPolicy.Attempts` allows fails, the retries stop too. The run then stops incomplete, and a person must finish the remaining steps.
+After the pivot [succeeds](../glossary.md#success), the library never undoes anything. It retries each remaining step under `Step.RecoveryPolicy`, whose zero value sets no limit on the attempts. A [permanent error](../glossary.md#permanent-error), a panic or the end of the grace period stops the retries of a step. If the last attempt that `RecoveryPolicy.Attempts` allows fails or ends unknown, the retries stop too. The run then stops incomplete, and a person must finish the remaining steps.
 
 So the steps of the forward-only zone must be idempotent: a second call has the same effect as the first one. [Idempotency](idempotency.md) explains how a step does it.
 

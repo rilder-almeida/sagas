@@ -4,7 +4,7 @@ This glossary is the vocabulary of the library. Each term has one meaning in the
 
 | Term | Meaning | Code name |
 |---|---|---|
-| <a id="saga"></a>Saga | A business operation split into steps. If a step fails before the pivot, the library undoes the part that ran. Past the pivot, it never undoes: it retries the remaining steps, and the run can stop incomplete for a person to finish. | `*sagas.Saga[S]` |
+| <a id="saga"></a>Saga | A business operation split into steps. If a step fails or ends unknown before the pivot, the library undoes the part that ran. Past the pivot, it never undoes: it retries the remaining steps, and the run can stop incomplete for a person to finish. | `*sagas.Saga[S]` |
 | <a id="definition"></a>Definition | The checked, fixed description of a saga: its steps, their order and its options. You build it once and run it many times. | `sagas.New[S]` |
 | <a id="execution"></a>Execution | One run of a definition over one state value. An execution ID names it. | `(*Saga[S]).Run` |
 | <a id="execution-id"></a>Execution ID | The name of one execution. The state sets it, so a repeated request is recognizable. Without it, the library draws a random one. | the field tagged `sagas:"id"`, else random |
@@ -26,7 +26,7 @@ This glossary is the vocabulary of the library. Each term has one meaning in the
 | <a id="compensable-step"></a>Compensable step | A step in the compensable zone that has a compensation. | a step with `Compensate`, in `ZoneCompensable` |
 | <a id="step-without-compensation"></a>Step without compensation | A step in the compensable zone that has nothing to undo, such as a validation or a query. | a step with no `Compensate` |
 | <a id="pivot"></a>Pivot | The point of no return. It is atomic: it applies whole or not at all. A failure means that it did not apply. After it succeeds, the saga only moves forward. | a type that embeds `sagas.Pivot[S, R]`, `ZonePivot` |
-| <a id="zone"></a>Zone | The part of a saga where a step runs: the compensable zone, the pivot or the forward-only zone. The zone decides whether a failure undoes the steps that ran. | `sagas.Zone`, `StepZone.Zone` |
+| <a id="zone"></a>Zone | The part of a saga where a step runs: the compensable zone, the pivot or the forward-only zone. The zone decides whether a failure or an unknown outcome undoes the steps that ran. | `sagas.Zone`, `StepZone.Zone` |
 | <a id="compensable-zone"></a>Compensable zone | The steps before the pivot. In a saga with no pivot, every step. A failure or an unknown outcome here undoes them. | `ZoneCompensable` |
 | <a id="forward-only-zone"></a>Forward-only zone | The steps after the pivot. A failure or an unknown outcome here never undoes anything. | `ZoneForwardOnly` |
 | <a id="grace-period"></a>Grace period | The time that recovery gets after the caller's context ends. When it ends, the library ends the context of each call that still runs and starts nothing new. The default is five minutes. | `sagas.WithRecoveryTimeout(d)`, `sagas.DefaultRecoveryTimeout`, `ErrGraceEnded` |

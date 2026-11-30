@@ -13,7 +13,7 @@ This page explains why the library can call a [step](../glossary.md#step) method
 
 ## A call can run twice
 
-Not every [action](../glossary.md#action) and [compensation](../glossary.md#compensation) runs. A [skipped step](../glossary.md#skipped-step) never runs, a step does not start after an earlier step [failed](../glossary.md#failure), and a [completed](../glossary.md#completed) run runs no compensation. When the library calls a method that runs, it can call it more than once. A retry after a timeout repeats a call. A compensation after an [unknown](../glossary.md#unknown) [outcome](../glossary.md#outcome) runs although the action perhaps never applied. The library cannot know whether the first call changed anything outside. So it asks one thing of each step method: a second call has the same effect as the first one. This property is idempotency.
+Not every [action](../glossary.md#action) and [compensation](../glossary.md#compensation) runs. A [skipped step](../glossary.md#skipped-step) never runs, a step does not start after an earlier step [failed](../glossary.md#failure) or ended [unknown](../glossary.md#unknown), and a [completed](../glossary.md#completed) run runs no compensation. When the library calls a method that runs, it can call it more than once. A retry after a timeout repeats a call. A compensation after an [unknown](../glossary.md#unknown) [outcome](../glossary.md#outcome) runs although the action perhaps never applied. The library cannot know whether the first call changed anything outside. So it asks one thing of each step method: a second call has the same effect as the first one. This property is idempotency.
 
 ## The key
 

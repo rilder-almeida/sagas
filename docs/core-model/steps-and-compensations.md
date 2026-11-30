@@ -24,7 +24,7 @@ The settings of a step are the fields of the embedded `sagas.Step`:
 | `RetryPolicy` | The [retry policy](../glossary.md#retry-policy) of the [action](../glossary.md#action) of a step before the pivot. |
 | `AttemptTimeout` | The bound of each [attempt](../glossary.md#attempt) of the action of a step before the pivot. Zero means `DefaultAttemptTimeout`, 30 seconds. |
 | `RecoveryPolicy` | The retry policy of the compensation, and of the action of a step after the pivot. |
-| `FailurePolicy` | The answer of the [saga](../glossary.md#saga) to a [failed](../glossary.md#failure) compensation of this step. Empty means [`Block`](../glossary.md#block). |
+| `FailurePolicy` | The answer of the [saga](../glossary.md#saga) to a compensation of this step that [fails](../glossary.md#failure) or ends [unknown](../glossary.md#unknown) after its attempts. Empty means [`Block`](../glossary.md#block). |
 
 `sagas.Pivot` has the fields `Name`, `Description`, `RetryPolicy` and `AttemptTimeout`. It has no `RecoveryPolicy` and no `FailurePolicy`, because a pivot has no compensation.
 

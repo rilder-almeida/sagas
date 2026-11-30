@@ -1,6 +1,6 @@
 # Failures and recovery
 
-This level tells you how a [saga](../glossary.md#saga) reacts to a [failed](../glossary.md#failure) [step](../glossary.md#step), and how it undoes the work. Read its pages in this order:
+This level tells you how a [saga](../glossary.md#saga) reacts to a [step](../glossary.md#step) that [fails](../glossary.md#failure) or ends [unknown](../glossary.md#unknown), and how it undoes the work. Read its pages in this order:
 
 1. [Retries](retries.md) explains how a step retries its calls, and why a caller sets a deadline.
 2. [Parallel steps](parallel-steps.md) explains what happens to the other steps of a `Parallel` [group](../glossary.md#group), and what the [concurrency limit](../glossary.md#concurrency-limit) changes.
