@@ -346,6 +346,8 @@ func Test_newServices_refusals(t *testing.T) {
 	}
 }
 
+// --8<-- [start:try-trip]
+
 func tryTrip(w io.Writer, faults ...sagas.Middleware) error {
 	rec := sagastest.NewRecorder()
 	mw := append([]sagas.Middleware{rec}, faults...)
@@ -372,6 +374,10 @@ func tryTrip(w io.Writer, faults ...sagas.Middleware) error {
 	return err
 }
 
+// --8<-- [end:try-trip]
+
+// --8<-- [start:example-clean]
+
 func Example_clean() {
 	if err := tryTrip(os.Stdout); err != nil {
 		panic(err)
@@ -385,6 +391,10 @@ func Example_clean() {
 	// email execute 1 <nil>
 	// flights held: 1
 }
+
+// --8<-- [end:example-clean]
+
+// --8<-- [start:example-hotel-down]
 
 func Example_hotelDown() {
 	hotelDown := sagastest.Fail("hotel", errHotelDown, sagastest.OnPhase(sagas.PhaseExecute))
@@ -403,6 +413,10 @@ func Example_hotelDown() {
 	// flights held: 0
 }
 
+// --8<-- [end:example-hotel-down]
+
+// --8<-- [start:example-lost-reply]
+
 func Example_lostReply() {
 	if err := tryTrip(os.Stdout, sagastest.Unknown("flight", sagastest.OnAttempts(1))); err != nil {
 		panic(err)
@@ -418,6 +432,10 @@ func Example_lostReply() {
 	// flights held: 1
 }
 
+// --8<-- [end:example-lost-reply]
+
+// --8<-- [start:example-crash]
+
 func Example_crash() {
 	if err := tryTrip(os.Stdout, sagastest.Panic("email")); err != nil {
 		panic(err)
@@ -431,6 +449,8 @@ func Example_crash() {
 	// email execute 1 sagas: panic: sagastest: injected panic in step "email"
 	// flights held: 1
 }
+
+// --8<-- [end:example-crash]
 
 func Test_report(t *testing.T) {
 	t.Parallel()

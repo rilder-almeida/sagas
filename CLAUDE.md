@@ -11,7 +11,7 @@
   code; a test may use a real standard-library implementation, such as `slog.NewJSONHandler`.
 - An include anchor (`// --8<-- [start:name]` and `// --8<-- [end:name]`) marks a snippet that a docs page
   shows alone. Every name the snippet uses is defined in that snippet, in another snippet of the same program,
-  in the standard library or in package `sagas`. Anchor pairs never nest, and no test-only code sits inside one.
+  in the standard library or in package `sagas`. Anchor pairs never nest, and no test-only code sits inside one. One exception: an `Example` function in a test file under `examples/` can sit inside an anchor pair, because its `// Output:` comment is a result that `go test` checks. The test helpers that it calls sit in their own pairs, and such a snippet can also use package `sagastest`.
 
 ## API style
 
