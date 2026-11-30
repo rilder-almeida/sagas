@@ -17,7 +17,9 @@ nav = [
   { "Home" = "index.md" },
   { "Basics" = [
     "basics/index.md",
+    { "Your first saga" = "basics/first-saga.md" },
     { "Glossary" = "glossary.md" },
+    { "What is a saga" = "basics/what-is-a-saga.md" },
   ] },
   { "Core model" = [
     "core-model/index.md",
