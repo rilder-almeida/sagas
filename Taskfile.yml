@@ -9,7 +9,7 @@ tasks:
     cmds:
       - go vet {{if eq .V "2"}}-x{{end}} ./... {{.CLI_ARGS}}
       - GOWORK=off go tool -modfile=tools/golangci-lint.mod golangci-lint run {{if eq .V "0"}}--output.text.print-issued-lines=false{{else if eq .V "2"}}-v{{end}} ./... {{.CLI_ARGS}}
-      - GOWORK=off go tool -modfile=tools/go.mod actionlint {{if eq .V "2"}}-verbose{{end}} -ignore 'unexpected key "queue" for "concurrency" section' {{.CLI_ARGS}}
+      - GOWORK=off go tool -modfile=tools/go.mod actionlint {{if eq .V "2"}}-verbose{{end}} -ignore 'unexpected key "queue" for "concurrency" section'
 
   fmt:
     desc: Rewrite code to match the formatter rules

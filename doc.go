@@ -5,5 +5,5 @@
 //
 // [README]: https://github.com/rilder-almeida/sagas#readme
 // [site]: https://rilder-almeida.github.io/sagas/
-// [glossary]: https://rilder-almeida.github.io/sagas/glossary/
+// [glossary]: https://rilder-almeida.github.io/sagas/latest/glossary/
 package sagas
