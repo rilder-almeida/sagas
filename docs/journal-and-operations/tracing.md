@@ -40,7 +40,7 @@ The `run` function of the program does this with `startSpan` and `spans.end`:
 --8<-- "examples/observability/observability.go:run"
 ```
 
-The context of each call keeps the values of the context of `Run`. This holds also for the calls of [recovery](../glossary.md#recovery) after the context of the caller ends. So each attempt span is a child of the saga span. These are the span lines of `go run ./examples/observability`. [Observability](observability.md#run-the-program) shows the whole output:
+Each call gets the context that [Observability](observability.md#run-the-program) describes. So each attempt span is a child of the saga span. These are the span lines of `go run ./examples/observability`. [Observability](observability.md#run-the-program) shows the whole output:
 
 ```console
 span reserve execute attempt 1, parent saga order: ok

@@ -52,4 +52,4 @@ A [saga](../glossary.md#saga) has one state type, and every step reads it. The c
 
 ## A rename of a field
 
-The journal names each recorded field by its Go name. If the journal of a saga outlives the process, a rename of a state field leaves the old events with the old name. A reader of the journal then finds both names.
+If the journal of a saga outlives the process, read [A renamed state field](../journal-and-operations/compatibility.md#a-renamed-state-field) before you rename a field of the state.

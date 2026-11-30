@@ -58,7 +58,7 @@ A resend can store a `step-started` event for a step that never ran, because the
 
 ## When the result owes more than the journal
 
-After an append that returned an error, the [result](../glossary.md#result) of `Run` and the journal can disagree. `RunError.Pending` can list more [pending](../glossary.md#pending) steps than the journal shows, and never fewer. The library keeps each decision that it made. The other design changes an earlier decision to match a late event. But a [`BlockAll`](../glossary.md#blockall) policy that already [blocked](../glossary.md#block) the other compensations cannot take that back.
+After an append that returned an error, the [result](../glossary.md#result) of `Run` and the journal can disagree. `RunError.Pending` can list more [pending](../glossary.md#pending) steps than the journal shows, and never fewer. The library keeps each decision that it made. The other design changes an earlier decision to match a late event. But a [`BlockAll`](../glossary.md#blockall) policy that already blocked the other compensations cannot take that back.
 
 A repeat of a compensation that the journal shows as done is safe. Each compensation must be idempotent: a second call has the same effect as the first.
 

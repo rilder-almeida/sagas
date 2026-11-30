@@ -13,12 +13,15 @@ This page tells you what each release of the library can change. It also explain
 
 ## What each release can change
 
-From `v0.1.0` on, a release follows these rules:
+Before `v1.0.0`, the library gives no compatibility guarantee:
 
-- A patch release, such as `v0.1.1`, never breaks the Go API, a stored format or a documented behavior.
-- Before `v1.0.0`, a minor release, such as `v0.2.0`, can break. The changelog lists each break under `### Breaking`, with the old form, the new form and how to move.
-- If the old form can keep working, it stays for a time first. Its godoc then starts a paragraph with `Deprecated:` and names the new form.
-- A stored format changes only together with a higher `sagas.EventVersion`.
+- Any release, a patch release included, can change an exported identifier, a behavior or a stored format.
+- A release gives no migration path for such a change.
+- `CHANGELOG.md` names each change.
+
+Two facts hold for each release:
+
+- Each event carries the version of the package that wrote it. `sagas.CheckEvent` refuses an event of another minor release before `v1.0.0`. [The version on each event](#the-version-on-each-event) gives the rule.
 - From `v1.0.0` on, a break needs a new module path that ends in `/v2`.
 
 A stored format is data that a [journal](../glossary.md#journal) keeps and a reader reads later. These are the stored formats:
@@ -34,7 +37,7 @@ The text of `Mermaid`, of each `Error()` message and of extra log fields is not 
 
 ## The version on each event
 
-Each event carries in `Version` the semantic version of the package that wrote it. The library sets it from `sagas.EventVersion`, now `v0.2.0`. `sagas.CheckEvent` accepts a version with the same `0.minor` before `v1.0.0`, and the same major version from `v1.0.0` on. A patch never changes the format. `CheckEvent` refuses each other version, and an empty one, with an error that wraps `sagas.ErrInvalidEvent`.
+Each event carries in `Version` the semantic version of the package that wrote it. The library sets it from `sagas.EventVersion`, now `v0.2.0`. `sagas.CheckEvent` accepts a version with the same `0.minor` before `v1.0.0`, and the same major version from `v1.0.0` on. `CheckEvent` refuses each other version, and an empty one, with an error that wraps `sagas.ErrInvalidEvent`.
 
 A journal refuses an event that `CheckEvent` refuses. Your own reader calls `CheckEvent` on an event before it reads any other field. So a reader never reads a missing field of an unfamiliar format as a zero value.
 
@@ -52,7 +55,7 @@ A journal refuses an event that `CheckEvent` refuses. Your own reader calls `Che
 
 Each event names a field of the state by its Go name. If you rename a field of the state, the events in a journal that outlives the process keep the old name. A reader that rebuilds the state from those events must map the old name to the new one. The library has no alias for a field name.
 
-If the journal outlives the process, also set `Name` on each step. A rename of the step type then keeps the step names that the journal stored.
+If the journal outlives the process, also set `Name` on each step, as [A step is a type](../core-model/steps-and-compensations.md#a-step-is-a-type) explains.
 
 ## A new execution for each run
 

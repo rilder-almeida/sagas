@@ -60,7 +60,7 @@ The program then prints the step and the [phase](../glossary.md#phase) of each a
 
 In `ord-2`, the [action](../glossary.md#action) of `fraud-check` [failed](../glossary.md#failure). Before the [pivot](../glossary.md#pivot), the library stops the forward work before it undoes anything:
 
-1. It cancels the context of each step that still runs. The cause of that context is the error "stopped because the run failed".
+1. It cancels the context of each step that still runs. The cause of that context is the error "sagas: stopped because the run failed".
 2. It starts no new step.
 3. It waits for each running step to return.
 4. It runs the [compensations](../glossary.md#compensation) of the started steps, along the reversed flow.
