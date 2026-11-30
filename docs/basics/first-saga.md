@@ -10,7 +10,7 @@ tags:
 !!! info "Level: Basics"
     Before this page: [What is a saga](what-is-a-saga.md).
 
-In this tutorial, you run a program that signs up two accounts with a [saga](../glossary.md#saga). The first sign-up [completes](../glossary.md#completed). In the second one, a step [fails](../glossary.md#failure), and the saga undoes the [steps](../glossary.md#step) that ran. The program is `examples/quickstart` in the repository.
+In this tutorial, you run a program that signs up two accounts with a [saga](../glossary.md#saga). The first sign-up [completes](../glossary.md#completed). In the second one, a [step](../glossary.md#step) [fails](../glossary.md#failure), and the saga undoes the steps that ran. The program is `examples/quickstart` in the repository.
 
 ## Run the program
 
