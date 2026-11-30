@@ -122,6 +122,97 @@ func (r requestLog) Wrap(ctx context.Context, info sagas.CallInfo, call sagas.Ca
 
 // --8<-- [end:requestlog]
 
+// --8<-- [start:observer]
+
+type eventLog struct {
+	mu    sync.Mutex
+	lines []string
+}
+
+func (l *eventLog) Observe(_ context.Context, e *sagas.Event) {
+	line := "observed " + string(e.Kind)
+	if e.Step != "" {
+		line += " " + e.Step
+	}
+
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	l.lines = append(l.lines, line)
+}
+
+func (l *eventLog) print(w io.Writer) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	for _, line := range l.lines {
+		if _, err := fmt.Fprintln(w, line); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// --8<-- [end:observer]
+
+// --8<-- [start:spans]
+
+type spanKey struct{}
+
+type span struct {
+	name   string
+	parent string
+}
+
+func startSpan(ctx context.Context, name string) (context.Context, span) {
+	s := span{name: name, parent: "none"}
+	if parent, ok := ctx.Value(spanKey{}).(span); ok {
+		s.parent = parent.name
+	}
+
+	return context.WithValue(ctx, spanKey{}, s), s
+}
+
+type tracer struct {
+	w io.Writer
+
+	mu  sync.Mutex
+	err error
+}
+
+func (t *tracer) Wrap(ctx context.Context, info sagas.CallInfo, call sagas.Call) error {
+	ctx, s := startSpan(ctx, fmt.Sprintf("%s %s attempt %d", info.Step, info.Phase, info.Attempt))
+
+	err := call(ctx)
+	t.end(s, err)
+
+	return err
+}
+
+func (t *tracer) end(s span, err error) {
+	status := "ok"
+	if err != nil {
+		status = err.Error()
+	}
+
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	if _, writeErr := fmt.Fprintf(t.w, "span %s, parent %s: %s\n", s.name, s.parent, status); writeErr != nil {
+		t.err = errors.Join(t.err, writeErr)
+	}
+}
+
+func (t *tracer) failure() error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	return t.err
+}
+
+// --8<-- [end:spans]
+
 // --8<-- [start:saga]
 
 const (
@@ -129,11 +220,17 @@ const (
 	retryDelay = time.Millisecond
 )
 
-func newSaga(logger *slog.Logger) (*sagas.Saga[order], error) {
+func newSaga(
+	logger *slog.Logger, spans *tracer, observer *eventLog, queue sagas.EventQueue,
+) (*sagas.Saga[order], error) {
 	retry := sagas.RetryPolicy{Attempts: attempts, Initial: retryDelay, NoJitter: true}
 	flow := sagas.Sequence(&reserve{}, &charge{RetryPolicy: retry, provider: newProvider()})
 
-	return sagas.New[order]("order", flow, sagas.WithMiddleware(requestLog{logger: logger}))
+	return sagas.New[order]("order", flow,
+		sagas.WithMiddleware(spans, requestLog{logger: logger}),
+		sagas.WithObserver(observer),
+		sagas.WithEventQueue(queue),
+	)
 }
 
 // --8<-- [end:saga]
@@ -167,15 +264,25 @@ func (w *watchedWriter) failure() error {
 
 func run(w io.Writer) error {
 	out := &watchedWriter{w: w}
+	spans := &tracer{w: w}
+	observed := &eventLog{}
+	queue := sagas.NewMemoryEventQueue()
 
-	saga, err := newSaga(newLogger(out))
+	saga, err := newSaga(newLogger(out), spans, observed, queue)
 	if err != nil {
-		return err
+		return errors.Join(err, queue.Close(context.Background()))
 	}
 
-	runErr := saga.Run(withRequest(context.Background(), "req-7"), &order{ID: "order-1"})
+	ctx, sagaSpan := startSpan(withRequest(context.Background(), "req-7"), "saga order")
 
-	return errors.Join(runErr, out.failure())
+	runErr := saga.Run(ctx, &order{ID: "order-1"})
+	spans.end(sagaSpan, runErr)
+
+	if closeErr := queue.Close(context.Background()); closeErr != nil {
+		return errors.Join(runErr, out.failure(), spans.failure(), closeErr)
+	}
+
+	return errors.Join(runErr, out.failure(), spans.failure(), observed.print(w))
 }
 
 // --8<-- [end:run]
