@@ -11,6 +11,7 @@ import (
 	"slices"
 	"syscall"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/rilder-almeida/sagas"
@@ -157,8 +158,7 @@ func Test_newSaga(t *testing.T) {
 		wantCardEvents int
 	}{
 		{
-			name: "[Success] When: the provider fails twice then answers ; " +
-				"Should: complete on the third call",
+			name:           "[Success] When: the provider fails twice then answers ; Should: complete on call three",
 			cards:          []string{cardFlaky},
 			wantReports:    "pay-1: completed, provider calls: 3, refunds: 0\n",
 			wantCardEvents: 1,
@@ -366,27 +366,29 @@ func Test_rateLimit_Wrap(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			started := time.Now()
+			synctest.Test(t, func(t *testing.T) {
+				started := time.Now()
 
-			ctx, cancel := context.WithTimeout(t.Context(), tt.timeout)
-			defer cancel()
+				ctx, cancel := context.WithTimeout(t.Context(), tt.timeout)
+				defer cancel()
 
-			limit := &rateLimit{every: tt.every}
-			ran := 0
+				limit := &rateLimit{every: tt.every}
+				ran := 0
 
-			var err error
+				var err error
 
-			for range tt.calls {
-				err = limit.Wrap(ctx, sagas.CallInfo{}, func(context.Context) error {
-					ran++
+				for range tt.calls {
+					err = limit.Wrap(ctx, sagas.CallInfo{}, func(context.Context) error {
+						ran++
 
-					return nil
-				})
-			}
+						return nil
+					})
+				}
 
-			assert.Equal(t, tt.wantRan, ran)
-			assert.GreaterOrEqual(t, time.Since(started), tt.wantMinElapsed)
-			require.ErrorIs(t, err, tt.wantErr)
+				assert.Equal(t, tt.wantRan, ran)
+				assert.GreaterOrEqual(t, time.Since(started), tt.wantMinElapsed)
+				require.ErrorIs(t, err, tt.wantErr)
+			})
 		})
 	}
 }

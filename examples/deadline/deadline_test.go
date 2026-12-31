@@ -12,6 +12,7 @@ import (
 	"sync"
 	"syscall"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/rilder-almeida/sagas"
@@ -90,7 +91,9 @@ func Test_run(t *testing.T) {
 
 			out := tt.newWriter(t)
 
-			err := run(out.writer)
+			var err error
+
+			synctest.Test(t, func(*testing.T) { err = run(out.writer) })
 
 			if tt.wantErr != nil {
 				var pathErr *fs.PathError
@@ -199,8 +202,7 @@ func Test_newSaga(t *testing.T) {
 			wantHeld:   []string{invoiceStep},
 		},
 		{
-			name: "[Fail] When: a compensation fails under block-all ; " +
-				"Should: block every compensation not started",
+			name:       "[Fail] When: a compensation fails under block-all ; Should: block each one not started",
 			grace:      longGrace,
 			policy:     sagas.BlockAll,
 			fault:      faultInvoiceUndo,
@@ -218,13 +220,18 @@ func Test_newSaga(t *testing.T) {
 			saga, err := newSaga(svc, tt.grace, tt.policy)
 			require.NoError(t, err)
 
-			ctx, cancel := context.WithTimeout(t.Context(), callerTimeout)
-			defer cancel()
-
 			o := order{ID: "t-1", Fault: tt.fault}
-			runErr := saga.Run(ctx, &o)
 
-			require.Error(t, ctx.Err())
+			var runErr error
+
+			synctest.Test(t, func(t *testing.T) {
+				ctx, cancel := context.WithTimeout(t.Context(), callerTimeout)
+				defer cancel()
+
+				runErr = saga.Run(ctx, &o)
+
+				require.Error(t, ctx.Err())
+			})
 
 			var out bytes.Buffer
 
@@ -287,33 +294,35 @@ func Test_newSaga_blockAllRepeat(t *testing.T) {
 			lines := make([]string, tt.runs)
 			errs := make([]error, tt.runs)
 
-			var wg sync.WaitGroup
+			synctest.Test(t, func(t *testing.T) {
+				var wg sync.WaitGroup
 
-			for i := range lines {
-				wg.Go(func() {
-					svc := newServices()
+				for i := range lines {
+					wg.Go(func() {
+						svc := newServices()
 
-					saga, err := newSaga(svc, sc.grace, sc.policy)
-					if err != nil {
-						errs[i] = err
+						saga, err := newSaga(svc, sc.grace, sc.policy)
+						if err != nil {
+							errs[i] = err
 
-						return
-					}
+							return
+						}
 
-					ctx, cancel := context.WithTimeout(t.Context(), tt.timeout)
-					defer cancel()
+						ctx, cancel := context.WithTimeout(t.Context(), tt.timeout)
+						defer cancel()
 
-					o := order{ID: sc.name, Fault: sc.fault}
-					runErr := saga.Run(ctx, &o)
+						o := order{ID: sc.name, Fault: sc.fault}
+						runErr := saga.Run(ctx, &o)
 
-					var out bytes.Buffer
+						var out bytes.Buffer
 
-					errs[i] = report(&out, &o, runErr)
-					lines[i] = out.String()
-				})
-			}
+						errs[i] = report(&out, &o, runErr)
+						lines[i] = out.String()
+					})
+				}
 
-			wg.Wait()
+				wg.Wait()
+			})
 
 			require.NoError(t, errors.Join(errs...))
 
@@ -329,10 +338,16 @@ func runOnce(t *testing.T, grace time.Duration, st *order) error {
 	saga, err := newSaga(newServices(), grace, sagas.Block)
 	require.NoError(t, err)
 
-	ctx, cancel := context.WithTimeout(t.Context(), callerTimeout)
-	defer cancel()
+	var runErr error
 
-	return saga.Run(ctx, st)
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(t.Context(), callerTimeout)
+		defer cancel()
+
+		runErr = saga.Run(ctx, st)
+	})
+
+	return runErr
 }
 
 func requireSameError(t *testing.T, runErr, reportErr error) {
@@ -393,8 +408,7 @@ func Test_report(t *testing.T) {
 				"grace ended\n",
 		},
 		{
-			name: "[Fail] When: Run refuses a nil state ; " +
-				"Should: return the error with the order ID and print nothing",
+			name:           "[Fail] When: Run refuses a nil state ; Should: name the order and print nothing",
 			runErr:         nilStateErr,
 			wantErrIs:      nilStateErr,
 			wantErrPattern: exactly("run t-2: want a *sagas.RunError: " + nilStateErr.Error()),
