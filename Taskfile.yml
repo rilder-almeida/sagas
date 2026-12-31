@@ -38,7 +38,7 @@ tasks:
       BASE:
         sh: git tag --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true
     cmds:
-      - GOWORK=off go tool -modfile=tools/go.mod gorelease -base={{.BASE | default "none"}} {{.CLI_ARGS}}
+      - GOWORK=off GONOPROXY=github.com/rilder-almeida/sagas go tool -modfile=tools/go.mod gorelease -base={{.BASE | default "none"}} {{.CLI_ARGS}}
 
   docs:
     desc: Build the docs site into site/ in strict mode, with the pinned tools in .venv/
