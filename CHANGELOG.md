@@ -4,6 +4,14 @@ This file lists the notable changes of each release. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-31
+
+The package `sagas` and the package `sagastest` do not change in this release.
+
+### Fixed
+
+- The tests of `examples/deadline` and the rate limit test of `examples/flaky-payments` no longer fail on a slow machine. They run on a fake clock.
+
 ## [0.2.1] - 2026-11-30
 
 ### Removed
@@ -123,7 +131,8 @@ This release rewrites the library. The API breaks with every earlier tag. Most c
   - `Status`, with `Undefined`, `Failed` and `Successed`
 - `Saga`, `Step`, `Event` and `Status` return as new types with a different meaning. Old code that uses one of these names can still compile, so read each use again. `Saga` was an interface and is now the generic struct `Saga[S]`. `Step` was an interface and is now a struct that a step type embeds. `Event` was an interface and is now a struct. `Status` was an `int` and is now a `string`.
 
-[Unreleased]: https://github.com/rilder-almeida/sagas/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/rilder-almeida/sagas/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/rilder-almeida/sagas/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/rilder-almeida/sagas/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/rilder-almeida/sagas/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/rilder-almeida/sagas/releases/tag/v0.1.0
